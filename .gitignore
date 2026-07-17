@@ -7,10 +7,6 @@ dist/
 build/
 frontend/dist/
 *.log
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
 
 # Environment variables
 .env
@@ -24,23 +20,11 @@ target/
 *.swo
 *~
 .DS_Store
+Thumbs.db
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
 *.iws
 *.iml
 *.ipr
-
-# OS files
-Thumbs.db
 
 # Package files
 *.tgz
@@ -54,19 +38,13 @@ yarn-error.log*
 # Testing
 coverage/
 .nyc_output/
+test/screenshots/
+test/test_results*.json
+test/TEST_REPORT.md
 
 # Cache
 .cache/
 .parcel-cache/
-
-### NetBeans ###
-/nbproject/private/
-/nbuild/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
 # Help
 HELP.md

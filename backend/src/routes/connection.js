@@ -161,10 +161,10 @@ router.get('/:id/status/detail', (req, res) => {
 });
 
 // 清理闲置连接
-router.post('/cleanup', (req, res) => {
+router.post('/cleanup', async (req, res) => {
   try {
     const { timeout } = req.body;
-    const count = connectionManager.cleanupIdleConnections(timeout);
+    const count = await connectionManager.cleanupIdleConnections(timeout);
     res.json({ message: `Cleaned up ${count} idle connections` });
   } catch (error) {
     res.status(500).json({ error: error.message });

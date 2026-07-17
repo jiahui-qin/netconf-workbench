@@ -6,33 +6,31 @@ class NotificationManager {
     this.notifications = [];
   }
 
-  // 开始监听通知
-  startListening() {
-    // 定期检查所有连接的订阅
-    setInterval(() => {
-      this.checkSubscriptions();
-    }, 5000); // 每5秒检查一次
+  /**
+   * 为刚创建的订阅挂载监听器。应在订阅创建成功后立即调用，
+   * 不再依赖周期性全量扫描。
+   *
+   * @param {string} connectionId
+   * @param {string} subscriptionId
+   * @returns {boolean} 是否成功挂载（订阅不存在或已挂载时返回 false）
+   */
+  attachListener(connectionId, subscriptionId) {
+    const connection = connectionManager.getConnection(connectionId);
+    if (!connection || !connection.subscriptions) return false;
+
+    const subscription = connection.subscriptions.get(subscriptionId);
+    if (!subscription) return false;
+
+    this.setupNotificationListener(connectionId, subscriptionId, subscription);
+    return true;
   }
 
-  // 检查所有订阅
-  checkSubscriptions() {
-    const connections = connectionManager.getAllConnections();
-    
-    connections.forEach(connection => {
-      if (connection.subscriptions) {
-        connection.subscriptions.forEach((subscription, subId) => {
-          this.setupNotificationListener(connection.id, subId, subscription);
-        });
-      }
-    });
-  }
-
-  // 设置通知监听器
+  // 设置通知监听器（幂等：同一订阅只会挂载一次）
   setupNotificationListener(connectionId, subscriptionId, subscription) {
     // 确保只设置一次监听器
     if (!subscription.listening) {
       subscription.listening = true;
-      
+
       subscription.stream.subscribe(
         (notification) => {
           this.handleNotification(connectionId, subscriptionId, notification);
@@ -95,6 +93,5 @@ class NotificationManager {
 
 // 导出单例
 const notificationManager = new NotificationManager();
-notificationManager.startListening();
 
 module.exports = notificationManager;

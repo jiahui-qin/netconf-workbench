@@ -223,13 +223,14 @@ docker-compose up -d
 ## 🏗️ 项目结构
 
 ```
-netconf_tool/
+netconfSub/
 ├── backend/
 │   ├── src/
 │   │   ├── core/
 │   │   │   ├── ConnectionManager.js      # 连接管理和心跳
 │   │   │   ├── MessageHandler.js         # 消息处理
-│   │   │   └── NotificationManager.js    # 通知管理
+│   │   │   ├── NotificationManager.js    # 通知管理
+│   │   │   └── errors.js                 # 连接错误分类
 │   │   └── routes/
 │   │       ├── connection.js             # 连接API
 │   │       ├── message.js                # 消息API
@@ -248,6 +249,11 @@ netconf_tool/
 │   │   │   └── ConfigPage.jsx
 │   │   └── App.jsx
 │   └── package.json
+├── scripts/                              # Windows 启动 / 打包脚本
+├── test/                                 # 端到端测试（Python + Postman）
+│   ├── test_*.py
+│   └── notification.postman_collection.json
+├── docs/                                 # 文档
 ├── dist/                                 # 打包输出目录
 ├── Dockerfile                            # Docker配置
 ├── docker-compose.yml                    # Docker Compose配置

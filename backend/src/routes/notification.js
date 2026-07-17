@@ -10,8 +10,10 @@ router.post('/subscribe', async (req, res) => {
     if (!connectionId || !subscription) {
       return res.status(400).json({ error: 'Connection ID and subscription are required' });
     }
-    
+
     const result = await connectionManager.subscribeNotification(connectionId, subscription);
+    // 订阅创建成功后立即挂载监听器，不再依赖周期性扫描
+    notificationManager.attachListener(connectionId, result.subscriptionId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });

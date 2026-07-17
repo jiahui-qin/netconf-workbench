@@ -1,5 +1,20 @@
 const { Netconf } = require('netconf-client');
 const { firstValueFrom } = require('rxjs');
+const { classifyConnectionError } = require('./errors');
+
+// 从 netconf 响应中尽量解析出设备能力列表
+function parseCapabilities(result) {
+  try {
+    if (result && typeof result === 'object') {
+      if (Array.isArray(result.capabilities)) return result.capabilities;
+      if (result.data && Array.isArray(result.data.capabilities)) return result.data.capabilities;
+      if (result.rpc && Array.isArray(result.rpc.capabilities)) return result.rpc.capabilities;
+    }
+  } catch (capError) {
+    console.error('Error parsing device capabilities:', capError);
+  }
+  return [];
+}
 
 class ConnectionManager {
   constructor() {
@@ -54,22 +69,9 @@ class ConnectionManager {
 
       // 测试连接
       const result = await firstValueFrom(netconf.getData('/'));
-      
+
       // 解析设备能力
-      let deviceCapabilities = [];
-      try {
-        if (result && typeof result === 'object') {
-          if (result.capabilities) {
-            deviceCapabilities = result.capabilities;
-          } else if (result.data && result.data.capabilities) {
-            deviceCapabilities = result.data.capabilities;
-          } else if (result.rpc && result.rpc.capabilities) {
-            deviceCapabilities = result.rpc.capabilities;
-          }
-        }
-      } catch (capError) {
-        console.error('Error parsing device capabilities:', capError);
-      }
+      const deviceCapabilities = parseCapabilities(result);
 
       // 关闭测试连接
       try {
@@ -85,29 +87,12 @@ class ConnectionManager {
       };
     } catch (error) {
       console.error('Connection test failed:', error);
-      
-      let errorMessage = error.message;
-      let errorCode = 'CONNECTION_ERROR';
-      
-      if (error.message.includes('timeout')) {
-        errorCode = 'CONNECTION_TIMEOUT';
-        errorMessage = `Connection timeout: Unable to reach device at ${config.host}:${config.port}`;
-      } else if (error.message.includes('authentication')) {
-        errorCode = 'AUTHENTICATION_FAILED';
-        errorMessage = 'Authentication failed: Invalid username or password';
-      } else if (error.message.includes('connection refused')) {
-        errorCode = 'CONNECTION_REFUSED';
-        errorMessage = `Connection refused: No Netconf service running at ${config.host}:${config.port}`;
-      } else if (error.message.includes('no route to host')) {
-        errorCode = 'NO_ROUTE_TO_HOST';
-        errorMessage = `No route to host: Unable to reach ${config.host}`;
-      }
-      
+      const classified = classifyConnectionError(error, config);
       return {
         success: false,
-        code: errorCode,
-        message: errorMessage,
-        originalError: error.message
+        code: classified.code,
+        message: classified.message,
+        originalError: classified.originalError
       };
     }
   }
@@ -140,22 +125,9 @@ class ConnectionManager {
 
       // 测试连接并获取设备能力
       const result = await firstValueFrom(netconf.getData('/'));
-      
+
       // 解析设备能力
-      let deviceCapabilities = [];
-      try {
-        if (result && typeof result === 'object') {
-          if (result.capabilities) {
-            deviceCapabilities = result.capabilities;
-          } else if (result.data && result.data.capabilities) {
-            deviceCapabilities = result.data.capabilities;
-          } else if (result.rpc && result.rpc.capabilities) {
-            deviceCapabilities = result.rpc.capabilities;
-          }
-        }
-      } catch (capError) {
-        console.error('Error parsing device capabilities:', capError);
-      }
+      const deviceCapabilities = parseCapabilities(result);
 
       // 更新设备信息
       device.netconf = netconf;
@@ -164,7 +136,7 @@ class ConnectionManager {
       device.heartbeatStatus = 'ok';
       device.deviceCapabilities = deviceCapabilities;
       device.connectionError = null;
-      
+
       this.connections.set(id, device);
 
       // 启动心跳
@@ -178,31 +150,15 @@ class ConnectionManager {
       };
     } catch (error) {
       console.error(`Connection failed for ${id}:`, error);
-      
-      let errorMessage = error.message;
-      let errorCode = 'CONNECTION_ERROR';
-      
-      if (error.message.includes('timeout')) {
-        errorCode = 'CONNECTION_TIMEOUT';
-        errorMessage = `Connection timeout: Unable to reach device at ${device.config.host}:${device.config.port}`;
-      } else if (error.message.includes('authentication')) {
-        errorCode = 'AUTHENTICATION_FAILED';
-        errorMessage = 'Authentication failed: Invalid username or password';
-      } else if (error.message.includes('connection refused')) {
-        errorCode = 'CONNECTION_REFUSED';
-        errorMessage = `Connection refused: No Netconf service running at ${device.config.host}:${device.config.port}`;
-      } else if (error.message.includes('no route to host')) {
-        errorCode = 'NO_ROUTE_TO_HOST';
-        errorMessage = `No route to host: Unable to reach ${device.config.host}`;
-      }
-      
+      const classified = classifyConnectionError(error, device.config);
+
       device.status = 'disconnected';
-      device.connectionError = errorMessage;
-      
+      device.connectionError = classified.message;
+
       throw new Error(JSON.stringify({
-        code: errorCode,
-        message: errorMessage,
-        originalError: error.message
+        code: classified.code,
+        message: classified.message,
+        originalError: classified.originalError
       }));
     }
   }
@@ -438,7 +394,7 @@ class ConnectionManager {
   }
 
   // 清理闲置连接
-  cleanupIdleConnections(timeout = 3600000) { // 默认1小时
+  async cleanupIdleConnections(timeout = 3600000) { // 默认1小时
     const now = new Date();
     const toDelete = [];
 
@@ -448,17 +404,19 @@ class ConnectionManager {
       }
     }
 
-    toDelete.forEach(id => {
+    for (const id of toDelete) {
       const connection = this.connections.get(id);
-      if (connection) {
+      if (!connection) continue;
+      this.stopHeartbeat(id);
+      if (connection.netconf) {
         try {
-          firstValueFrom(connection.netconf.close());
+          await firstValueFrom(connection.netconf.close());
         } catch (error) {
           console.error(`Error closing idle connection ${id}:`, error);
         }
-        this.connections.delete(id);
       }
-    });
+      this.connections.delete(id);
+    }
 
     return toDelete.length;
   }
