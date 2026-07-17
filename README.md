@@ -31,64 +31,62 @@
 
 ## 🚀 快速开始
 
-### Windows用户快速开始
-
-Windows用户可以使用项目提供的自动化脚本快速启动：
-
-1. **进入 scripts 目录**
-2. **双击运行 `start-windows.bat`**
-3. **等待自动安装依赖和构建**
-4. **浏览器访问 http://localhost:3001**
-
-> 💡 更多Windows使用详情请查看：[Windows使用指南](./docs/WINDOWS-GUIDE.md)
-
 ### 前置条件
 
 确保你的系统已安装：
 - Node.js (v18+ 推荐)
 - npm (v9+)
 
-### 开发模式启动
+### 一键启动（推荐，本地部署）
 
-#### 1. 安装所有依赖
-
-```bash
-npm run install:all
-```
-
-#### 2. 构建前端
-
-```bash
-npm run build
-```
-
-#### 3. 启动应用
+在项目根目录执行：
 
 ```bash
 npm start
 ```
 
-应用将在 `http://localhost:3001` 启动。
+脚本会自动完成：
+1. 检查并安装前后端依赖（已安装则跳过）
+2. 构建前端（`frontend/dist` 已存在则跳过，加快二次启动）
+3. 同步前端构建产物到 `backend/dist`
+4. 启动后端服务，**单端口**提供 API 与前端页面
+
+启动后访问 **http://localhost:3001** 即可使用。
+
+> 📌 想强制重新构建前端？删除 `frontend/dist` 目录后再 `npm start`，或直接执行 `npm run rebuild`。
+> 📌 自定义端口？`PORT=8080 npm start`（Windows PowerShell：`$env:PORT=8080; npm start`）。
+
+### 开发模式（热更新，可选）
+
+需要改前端代码并实时预览时，分两个终端：
+
+```bash
+# 终端 1：起后端
+npm run dev:backend
+
+# 终端 2：起前端（Vite HMR，访问 http://localhost:5173）
+npm run dev:frontend
+```
+
+### Windows 用户
+
+也可以使用项目提供的批处理脚本：
+
+1. 进入 `scripts` 目录
+2. 双击运行 `start-windows.bat`
+3. 浏览器访问 http://localhost:3001
+
+> 💡 更多 Windows 使用详情请查看：[Windows使用指南](./docs/WINDOWS-GUIDE.md)
 
 ### 传统分步启动
 
-#### 后端启动
-
 ```bash
-cd backend
-npm install
-npm start
+# 后端
+cd backend && npm install && npm start
+
+# 前端（开发模式，http://localhost:5173）
+cd frontend && npm install && npm run dev
 ```
-
-#### 前端开发模式
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-前端服务将在 `http://localhost:5173` 启动。
 
 ## 📦 打包部署
 
@@ -249,7 +247,9 @@ netconfSub/
 │   │   │   └── ConfigPage.jsx
 │   │   └── App.jsx
 │   └── package.json
-├── scripts/                              # Windows 启动 / 打包脚本
+├── scripts/                              # Windows 启动 / 打包脚本 + 跨平台 start.js
+│   ├── start.js                          # npm start 入口：一键构建并启动
+│   └── sync-frontend.js                  # 同步前端产物到 backend/dist
 ├── test/                                 # 端到端测试（Python + Postman）
 │   ├── test_*.py
 │   └── notification.postman_collection.json
