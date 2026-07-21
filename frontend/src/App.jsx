@@ -1,18 +1,28 @@
 import { useState } from 'react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
+import HomePage from './pages/HomePage';
 import MessagePage from './pages/MessagePage';
 import NotificationPage from './pages/NotificationPage';
 import ConfigPage from './pages/ConfigPage';
 import ConnectionManager from './components/ConnectionManager';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('messages');
+  const [activeTab, setActiveTab] = useState('home');
   const [showConnectionManager, setShowConnectionManager] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
 
   const renderActivePage = () => {
     switch (activeTab) {
+      case 'home':
+        return (
+          <HomePage
+            onManageDevices={() => setShowConnectionManager(true)}
+            onNavigate={setActiveTab}
+            onSelectDevice={setSelectedDeviceId}
+            selectedDeviceId={selectedDeviceId}
+          />
+        );
       case 'messages':
         return <MessagePage selectedDeviceId={selectedDeviceId} />;
       case 'notifications':

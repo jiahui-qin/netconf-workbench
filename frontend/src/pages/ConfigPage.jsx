@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
+import { formatXml } from '../utils/xmlFormat';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -21,10 +22,19 @@ const ConfigPage = ({ selectedDeviceId }) => {
         connectionId: selectedDeviceId,
         message: getConfigMessage
       });
-      
+
       // 提取配置部分
       if (result.data.response) {
-        setConfig(JSON.stringify(result.data.response, null, 2));
+        const resp = result.data.response;
+        // 后端返回 { xml, result }，优先用原始 XML（与 MessagePage 响应行为一致：
+        // 设备原始 XML 未美化，这里用 formatXml 美化后再喂给只读 Monaco）
+        if (resp && typeof resp.xml === 'string') {
+          setConfig(formatXml(resp.xml));
+        } else if (resp && resp.result) {
+          setConfig(JSON.stringify(resp.result, null, 2));
+        } else {
+          setConfig(typeof resp === 'string' ? resp : JSON.stringify(resp, null, 2));
+        }
       } else {
         setConfig('No configuration found');
       }
@@ -124,7 +134,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
           ) : (
             <Editor
               height="100%"
-              defaultLanguage="json"
+              defaultLanguage="xml"
               value={config}
               theme="vs-dark"
               options={{

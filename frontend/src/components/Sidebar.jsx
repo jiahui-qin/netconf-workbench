@@ -17,12 +17,25 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
     setSocket(newSocket);
 
     // 监听连接状态更新
+    // 后端每 5s 推送一次状态，但历史版本曾漏掉 config 字段，
+    // 直接覆盖会让 device.config.host 访问 undefined 而崩溃。
+    // 这里做合并：保留已有 config，仅更新状态相关字段。
     newSocket.on('connectionStatusUpdate', (statuses) => {
-      if (Array.isArray(statuses)) {
-        setDevices(statuses);
-      } else {
+      if (!Array.isArray(statuses)) {
         console.error('Invalid statuses format:', statuses);
+        return;
       }
+      setDevices(prev => {
+        const prevById = new Map(prev.map(d => [d.id, d]));
+        return statuses.map(s => {
+          const old = prevById.get(s.id);
+          // 优先用本次推送的 config；若后端漏推则回退到上次的 config
+          const config = (s.config && (s.config.host || s.config.port || s.config.username))
+            ? s.config
+            : (old && old.config) || { host: '-', port: '-', username: '-' };
+          return { ...old, ...s, config };
+        });
+      });
     });
 
     // 初始获取连接列表
@@ -110,16 +123,28 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
   };
 
   return (
-    <div className="w-72 bg-gradient-to-b from-gray-800 to-gray-900 p-5 overflow-y-auto border-r border-gray-700">
+    <div className="w-72 bg-gradient-to-b from-gray-800 to-gray-900 p-5 overflow-y-auto border-r border-gray-700/60 flex flex-col">
       <div className="mb-6">
-        <div className="flex items-center space-x-2 mb-1">
-          <div className="w-5 h-5 text-blue-400">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/>
-              <path d="M8 14c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-3H8v3zm-3-2h2v-4H5v4zm10-4v4h2v-4h-2z"/>
-            </svg>
+        <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center space-x-2">
+            <div className="w-5 h-5 text-blue-400">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/>
+                <path d="M8 14c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-3H8v3zm-3-2h2v-4H5v4zm10-4v4h2v-4h-2z"/>
+              </svg>
+            </div>
+            <h2 className="text-xl font-bold text-white">Devices</h2>
           </div>
-          <h2 className="text-xl font-bold text-white">Devices</h2>
+          {!loading && devices.length > 0 && (
+            <div className="flex items-center space-x-1.5">
+              <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[11px] font-semibold border border-green-500/20">
+                {devices.filter(d => d.status === 'connected').length} on
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-gray-700/60 text-gray-300 text-[11px] font-semibold border border-gray-600/40">
+                {devices.length} total
+              </span>
+            </div>
+          )}
         </div>
         <p className="text-xs text-gray-400">Click to select for operations</p>
       </div>
@@ -140,13 +165,13 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
           <p className="text-gray-500 text-xs mt-1">Add a device to get started</p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-3 flex-1">
           {devices.map((device) => (
-            <li 
-              key={device.id} 
-              className={`bg-gray-700/50 rounded-xl p-4 border transition-all duration-200 hover:shadow-lg cursor-pointer ${
-                selectedDeviceId === device.id 
-                  ? 'border-blue-500 bg-gray-700/80' 
+            <li
+              key={device.id}
+              className={`relative bg-gray-700/50 rounded-xl p-4 border transition-all duration-200 hover:shadow-md cursor-pointer ${
+                selectedDeviceId === device.id
+                  ? 'border-blue-500 bg-gray-700/80 shadow-sm'
                   : 'border-gray-600 hover:border-blue-500/50'
               }`}
               onClick={() => {
@@ -155,11 +180,14 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                 }
               }}
             >
+              {selectedDeviceId === device.id && (
+                <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-blue-500"></div>
+              )}
               <div className="flex items-start justify-between">
-                <div className="flex-1">
+                  <div className="flex-1">
                   <div className="flex items-center space-x-3 mb-2">
                     <h3 className="font-semibold text-white text-base">{device.id}</h3>
-                    <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} shadow-sm`}></div>
+                    <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-gray-900/60 shadow-sm`}></div>
                   </div>
                   <div className="text-sm text-gray-300 flex items-center">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -204,7 +232,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                   {/* 心跳状态指示器 */}
                   <div className="flex items-center space-x-1">
                     <span className="text-xs text-gray-400">Heartbeat</span>
-                    <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} shadow-sm`}></div>
+                    <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} ring-2 ring-gray-900/40 shadow-sm`}></div>
                   </div>
                 </div>
               </div>

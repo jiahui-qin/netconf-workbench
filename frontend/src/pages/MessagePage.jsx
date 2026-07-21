@@ -1,44 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
+import { formatXml, minifyXml, isXml } from '../utils/xmlFormat';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 const MessagePage = ({ selectedDeviceId }) => {
   const [message, setMessage] = useState('<rpc><get-config><source><running/></source><filter type="subtree"><configuration/></filter></get-config></rpc>');
-  const [response, setResponse] = useState('');
+  const [responseRaw, setResponseRaw] = useState('');      // 后端原始响应字符串
+  const [responseView, setResponseView] = useState('formatted'); // 'formatted' | 'compressed'
+  const [isErrorResponse, setIsErrorResponse] = useState(false); // 非 XML（如 Error: ...）时降级
+  const [copied, setCopied] = useState(false);             // Copy 按钮的瞬时反馈
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);
   const [isFormatting, setIsFormatting] = useState(false);
 
-  // XML 格式化函数
-  const formatXml = (xml) => {
-    const PADDING = '  ';
-    const reg = /(>)(<)(\/*)/g;
-    let pad = 0;
-    
-    xml = xml.replace(reg, '$1\n$2$3');
-    
-    return xml.split('\n').map((node, index) => {
-      let indent = 0;
-      if (node.match(/.+<\/\w[^>]*>$/)) {
-        indent = 0;
-      } else if (node.match(/^<\/\w/)) {
-        if (pad !== 0) {
-          pad -= 1;
-        }
-      } else if (node.match(/^<\w([^>]*[^\/])?>.*$/)) {
-        indent = 1;
-      } else {
-        indent = 0;
-      }
-      
-      const padding = new Array(pad + 1).join(PADDING);
-      pad += indent;
-      
-      return padding + node;
-    }).join('\n');
-  };
+  // 派生：根据视图模式计算最终展示内容。
+  // XML 响应可在 formatted / compressed 间切换；错误响应固定原样。
+  const responseDisplay = React.useMemo(() => {
+    if (!responseRaw) return '';
+    if (isErrorResponse || !isXml(responseRaw)) return responseRaw;
+    return responseView === 'compressed' ? minifyXml(responseRaw) : formatXml(responseRaw);
+  }, [responseRaw, responseView, isErrorResponse]);
 
   const handleFormatMessage = () => {
     setIsFormatting(true);
@@ -64,9 +47,18 @@ const MessagePage = ({ selectedDeviceId }) => {
         connectionId: selectedDeviceId,
         message
       });
-      const respContent = typeof result.data.response === 'string' ? result.data.response : JSON.stringify(result.data.response, null, 2);
-      setResponse(respContent);
-      
+      // 后端 executeRPC 返回库的 { xml, result }。
+      // 优先取原始 XML 响应（更直观），没有 xml 时回退到 JSON。
+      const resp = result.data.response;
+      const respContent = (resp && typeof resp.xml === 'string')
+        ? resp.xml
+        : (typeof resp === 'string' ? resp : JSON.stringify(resp, null, 2));
+      setResponseRaw(respContent);
+      setIsErrorResponse(false);
+      // XML 响应默认展示美化版，非 XML（如纯文本/JSON）保持原样
+      setResponseView(isXml(respContent) ? 'formatted' : 'compressed');
+      setCopied(false);
+
       // Add to history
       setHistory(prev => [
         ...prev,
@@ -80,10 +72,44 @@ const MessagePage = ({ selectedDeviceId }) => {
       ]);
     } catch (error) {
       console.error('Error sending message:', error);
-      setResponse('Error: ' + (error.response?.data?.error || error.message));
+      setResponseRaw('Error: ' + (error.response?.data?.error || error.message));
+      setIsErrorResponse(true);
+      setCopied(false);
     } finally {
       setLoading(false);
     }
+  };
+
+  // 复制当前展示内容到剪贴板，按钮文案短暂变为 Copied!
+  const handleCopy = async () => {
+    if (!responseDisplay) return;
+    try {
+      await navigator.clipboard.writeText(responseDisplay);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      // 某些环境 clipboard 不可用，降级用传统方式
+      const ta = document.createElement('textarea');
+      ta.value = responseDisplay;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+  };
+
+  // 下载当前展示内容为 .xml 文件
+  const handleDownload = () => {
+    if (!responseDisplay) return;
+    const blob = new Blob([responseDisplay], { type: 'application/xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `response_${Date.now()}.xml`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleSelectHistory = (item) => {
@@ -197,19 +223,101 @@ const MessagePage = ({ selectedDeviceId }) => {
 
         {/* Response Panel */}
         <div className="bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-700 flex flex-col">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
             <h3 className="text-lg font-semibold text-white flex items-center">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               Response
+              {isErrorResponse && (
+                <span className="ml-3 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-xs font-medium border border-red-500/20">Error</span>
+              )}
             </h3>
+            {/* Response 工具栏：仅在有内容且是 XML 时显示（错误文本无格式化/压缩意义） */}
+            {responseRaw && !isErrorResponse && isXml(responseRaw) && (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-gray-700/50 rounded-lg p-0.5 border border-gray-600/40">
+                  <button
+                    onClick={() => setResponseView('formatted')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'formatted' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-gray-600/50'}`}
+                    title="Pretty-print with indentation"
+                  >
+                    Format
+                  </button>
+                  <button
+                    onClick={() => setResponseView('compressed')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'compressed' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-gray-600/50'}`}
+                    title="Compress to a single line"
+                  >
+                    Compress
+                  </button>
+                </div>
+                <button
+                  onClick={handleCopy}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-700/60 hover:bg-gray-600 text-gray-200 transition-all flex items-center space-x-1 border border-gray-600/40"
+                  title="Copy to clipboard"
+                >
+                  {copied ? (
+                    <>
+                      <svg className="w-3.5 h-3.5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span className="text-green-400">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={handleDownload}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-700/60 hover:bg-gray-600 text-gray-200 transition-all flex items-center space-x-1 border border-gray-600/40"
+                  title="Download as .xml"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download</span>
+                </button>
+              </div>
+            )}
           </div>
-          <div className="flex-1 min-h-0 bg-gray-900 rounded-xl p-5 overflow-auto border border-gray-700 font-mono text-sm">
-            {response ? (
-              <pre className="text-gray-200 whitespace-pre-wrap">{response}</pre>
+          <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-gray-700">
+            {responseRaw ? (
+              isErrorResponse ? (
+                // 错误文本降级为红色 <pre>，无语法高亮
+                <div className="h-full bg-gray-900 p-5 overflow-auto">
+                  <pre className="text-red-300 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
+                </div>
+              ) : isXml(responseRaw) ? (
+                <Editor
+                  height="100%"
+                  defaultLanguage="xml"
+                  value={responseDisplay}
+                  theme="vs-dark"
+                  options={{
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    wordWrap: 'on',
+                    readOnly: true,
+                    fontSize: 13,
+                    lineNumbers: 'on',
+                    automaticLayout: true,
+                    folding: true,
+                    padding: { top: 12, bottom: 12 }
+                  }}
+                />
+              ) : (
+                <div className="h-full bg-gray-900 p-5 overflow-auto">
+                  <pre className="text-gray-200 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
+                </div>
+              )
             ) : (
-              <div className="h-full flex items-center justify-center text-gray-500">
+              <div className="h-full flex items-center justify-center text-gray-500 bg-gray-900">
                 <div className="text-center">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
