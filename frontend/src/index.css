@@ -2,14 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   多主题：通过 [data-theme="..."] 切换语义色变量。
+   变量值是 RGB 通道（如 "17 24 39"），配合 tailwind.config.js 的
+   rgb(var(--c-xxx) / <alpha-value>) 使用，保留 Tailwind /50 透明度修饰符。
+   默认 :root = dark（与原暗色配色一致，保证无 data-theme 时也正常）。
+   5 套主题：
+     dark      —— 原暗蓝灰（默认）
+     light     —— 浅色
+     midnight  —— 更深纯黑
+     nord      —— 冷色蓝灰
+     solarized —— Solarized 暖色
+   ============================================================ */
+
+:root,
+[data-theme="dark"] {
+  --c-app: 17 24 39;          /* gray-900 */
+  --c-surface: 31 41 55;      /* gray-800 */
+  --c-elevated: 55 65 81;     /* gray-700 */
+  --c-hover: 75 85 99;        /* gray-600 */
+  --c-line: 55 65 81;         /* gray-700 */
+  --c-line-soft: 75 85 99;    /* gray-600 */
+  --c-text: 255 255 255;      /* white */
+  --c-text-soft: 209 213 219; /* gray-300 */
+  --c-text-muted: 156 163 175;/* gray-400 */
+  --c-text-disabled: 75 85 99;/* gray-600 */
+  --c-accent: 59 130 246;     /* blue-500 */
+  --c-ring-base: 17 24 39;    /* gray-900 */
+}
+
+[data-theme="light"] {
+  --c-app: 249 250 251;       /* gray-50 */
+  --c-surface: 255 255 255;   /* white */
+  --c-elevated: 243 244 246;  /* gray-100 */
+  --c-hover: 229 231 235;     /* gray-200 */
+  --c-line: 209 213 219;      /* gray-300 */
+  --c-line-soft: 229 231 235; /* gray-200 */
+  --c-text: 17 24 39;         /* gray-900 */
+  --c-text-soft: 55 65 81;    /* gray-700 */
+  --c-text-muted: 107 114 128;/* gray-500 */
+  --c-text-disabled: 156 163 175; /* gray-400 */
+  --c-accent: 37 99 235;      /* blue-600 */
+  --c-ring-base: 255 255 255; /* white */
+}
+
+[data-theme="midnight"] {
+  --c-app: 3 3 6;             /* near-black */
+  --c-surface: 13 13 21;      /* very dark */
+  --c-elevated: 24 24 35;     /* dark */
+  --c-hover: 38 38 52;        /* dark hover */
+  --c-line: 38 38 52;
+  --c-line-soft: 55 55 75;
+  --c-text: 229 231 235;      /* gray-200 */
+  --c-text-soft: 199 199 209;
+  --c-text-muted: 148 148 163;
+  --c-text-disabled: 75 75 90;
+  --c-accent: 96 165 250;     /* blue-400 */
+  --c-ring-base: 3 3 6;
+}
+
+[data-theme="nord"] {
+  --c-app: 35 40 52;          /* nord0 */
+  --c-surface: 46 52 64;      /* nord1 */
+  --c-elevated: 59 66 82;     /* nord2 */
+  --c-hover: 67 76 94;        /* nord3 */
+  --c-line: 59 66 82;
+  --c-line-soft: 76 86 106;
+  --c-text: 236 239 244;      /* nord6 */
+  --c-text-soft: 216 222 233; /* nord5 */
+  --c-text-muted: 143 188 187;/* nord7 teal */
+  --c-text-disabled: 76 86 106;
+  --c-accent: 94 129 172;     /* nord10 blue */
+  --c-ring-base: 35 40 52;
+}
+
+[data-theme="solarized"] {
+  --c-app: 0 43 54;           /* base03 */
+  --c-surface: 7 54 66;       /* base02 */
+  --c-elevated: 38 56 62;     /* base01 */
+  --c-hover: 101 123 131;     /* base01-lighter */
+  --c-line: 88 110 117;       /* base01 */
+  --c-line-soft: 101 123 131;
+  --c-text: 253 246 227;      /* base3 */
+  --c-text-soft: 238 232 213; /* base2 */
+  --c-text-muted: 181 137 0;  /* yellow */
+  --c-text-disabled: 101 123 131;
+  --c-accent: 38 139 210;     /* blue */
+  --c-ring-base: 0 43 54;
+}
+
 :root {
   font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #1a1a1a;
+  color-scheme: dark;
+  color: rgb(var(--c-text));
+  background-color: rgb(var(--c-app));
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -35,24 +124,24 @@ body {
   height: 100vh;
 }
 
-/* 自定义滚动条 */
+/* 自定义滚动条（跟随主题） */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #333;
+  background: rgb(var(--c-elevated));
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #666;
+  background: rgb(var(--c-hover));
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #888;
+  background: rgb(var(--c-text-muted));
 }
 
 /* 动画效果 */
@@ -99,7 +188,7 @@ body {
 
 /* 卡片样式 */
 .card {
-  @apply bg-gray-800 rounded-lg p-4 shadow-lg transition-all duration-300;
+  @apply bg-surface rounded-lg p-4 shadow-lg transition-all duration-300;
 }
 
 .card:hover {
@@ -108,20 +197,20 @@ body {
 
 /* 输入框样式 */
 .input {
-  @apply w-full px-3 py-2 bg-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200;
+  @apply w-full px-3 py-2 bg-elevated rounded-md focus:outline-none focus:ring-2 focus:ring-accent transition-all duration-200;
 }
 
 .input:focus {
-  @apply bg-gray-600;
+  @apply bg-hover;
 }
 
 /* 选择框样式 */
 .select {
-  @apply w-full px-3 py-2 bg-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200;
+  @apply w-full px-3 py-2 bg-elevated rounded-md focus:outline-none focus:ring-2 focus:ring-accent transition-all duration-200;
 }
 
 .select:focus {
-  @apply bg-gray-600;
+  @apply bg-hover;
 }
 
 /* 标签页样式 */
@@ -130,11 +219,11 @@ body {
 }
 
 .tab:hover {
-  @apply bg-gray-700;
+  @apply bg-elevated;
 }
 
 .tab.active {
-  @apply bg-blue-600 text-white;
+  @apply bg-accent text-white;
 }
 
 /* 加载状态 */

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import Editor from '@monaco-editor/react';
 import { io } from 'socket.io-client';
+import { useTheme } from '../context/ThemeContext';
+import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -19,6 +21,7 @@ const DEFAULT_SUBSCRIPTION_XML = `<rpc>
 </rpc>`;
 
 const NotificationPage = ({ selectedDeviceId }) => {
+  const { theme } = useTheme();
   const [subscriptions, setSubscriptions] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -95,14 +98,14 @@ const NotificationPage = ({ selectedDeviceId }) => {
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="text-center p-8 bg-gray-800 rounded-2xl border border-gray-700 shadow-lg max-w-md">
-          <div className="w-16 h-16 mx-auto mb-4 text-gray-500">
+        <div className="text-center p-8 bg-surface rounded-2xl border border-line shadow-lg max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-white mb-2">Select a Device</h2>
-          <p className="text-gray-400 text-sm">Please connect and select a device from the sidebar to manage notifications</p>
+          <h2 className="text-xl font-semibold text-text mb-2">Select a Device</h2>
+          <p className="text-text-muted text-sm">Please connect and select a device from the sidebar to manage notifications</p>
         </div>
       </div>
     );
@@ -121,10 +124,10 @@ const NotificationPage = ({ selectedDeviceId }) => {
             Notifications
           </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-4 p-4 bg-gray-800/50 rounded-xl border border-gray-700/50">
+        <div className="flex flex-wrap items-center gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft">
           <div className="flex-1 min-w-[250px]">
-            <div className="text-sm font-medium text-gray-300 mb-1">Selected Device</div>
-            <div className="px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl text-gray-200">
+            <div className="text-sm font-medium text-text-soft mb-1">Selected Device</div>
+            <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">
               {selectedDeviceId}
             </div>
           </div>
@@ -152,19 +155,20 @@ const NotificationPage = ({ selectedDeviceId }) => {
       </div>
 
       {/* 订阅 XML 编辑器 */}
-      <div className="mb-6 bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-5 border border-gray-700/50 shadow-xl">
+      <div className="mb-6 bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-5 border border-line-soft shadow-xl">
         <div className="flex items-center space-x-2 mb-3">
           <div className="w-2 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
-          <h3 className="text-lg font-semibold text-gray-200">Subscription XML</h3>
-          <span className="text-xs text-gray-500 ml-2">create-subscription RPC</span>
+          <h3 className="text-lg font-semibold text-text-soft">Subscription XML</h3>
+          <span className="text-xs text-text-muted ml-2">create-subscription RPC</span>
         </div>
-        <div className="h-48 rounded-xl overflow-hidden border border-gray-700/50">
+        <div className="h-48 rounded-xl overflow-hidden border border-line-soft">
           <Editor
             height="100%"
             defaultLanguage="xml"
             value={subscriptionXml}
             onChange={(value) => setSubscriptionXml(value || '')}
-            theme="vs-dark"
+            theme={monacoThemeId(theme)}
+            beforeMount={registerMonacoThemes}
             options={{
               minimap: { enabled: false },
               scrollBeyondLastLine: false,
@@ -178,13 +182,13 @@ const NotificationPage = ({ selectedDeviceId }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
-        <div className="bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-6 border border-gray-700/50 shadow-xl">
+        <div className="bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-6 border border-line-soft shadow-xl">
           <div className="flex items-center space-x-2 mb-4">
             <div className="w-2 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
-            <h3 className="text-lg font-semibold text-gray-200">Subscriptions</h3>
+            <h3 className="text-lg font-semibold text-text-soft">Subscriptions</h3>
           </div>
           {subscriptions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-32 text-gray-400 space-y-2">
+            <div className="flex flex-col items-center justify-center h-32 text-text-muted space-y-2">
               <svg className="w-12 h-12 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -193,12 +197,12 @@ const NotificationPage = ({ selectedDeviceId }) => {
           ) : (
             <div className="space-y-3 max-h-[calc(100%-4rem)] overflow-y-auto">
               {subscriptions.map((sub) => (
-                <div key={sub.id} className="p-4 bg-gray-900/50 rounded-xl border border-gray-700/50 hover:border-green-500/50 transition-all duration-200">
+                <div key={sub.id} className="p-4 bg-app/50 rounded-xl border border-line-soft hover:border-green-500/50 transition-all duration-200">
                   <div className="flex items-center justify-between mb-2">
                     <div className="text-sm font-medium text-green-400">ID: {sub.id}</div>
                     <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
                   </div>
-                  <div className="text-xs text-gray-400 mb-3 truncate font-mono" title={sub.xml}>
+                  <div className="text-xs text-text-muted mb-3 truncate font-mono" title={sub.xml}>
                     {sub.xml}
                   </div>
                   <button
@@ -216,10 +220,10 @@ const NotificationPage = ({ selectedDeviceId }) => {
           )}
         </div>
 
-        <div className="bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-6 lg:col-span-2 border border-gray-700/50 shadow-xl">
+        <div className="bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-6 lg:col-span-2 border border-line-soft shadow-xl">
           <div className="flex items-center space-x-2 mb-4">
             <div className="w-2 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
-            <h3 className="text-lg font-semibold text-gray-200">Notification History</h3>
+            <h3 className="text-lg font-semibold text-text-soft">Notification History</h3>
             {notifications.length > 0 && (
               <span className="ml-auto px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium">
                 {notifications.length} notifications
@@ -227,7 +231,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
             )}
           </div>
           {loading ? (
-            <div className="flex flex-col items-center justify-center h-48 text-gray-400 space-y-3">
+            <div className="flex flex-col items-center justify-center h-48 text-text-muted space-y-3">
               <svg className="animate-spin h-10 w-10 text-green-500" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -235,7 +239,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
               <span className="text-lg">Loading notifications...</span>
             </div>
           ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-gray-400 space-y-2">
+            <div className="flex flex-col items-center justify-center h-48 text-text-muted space-y-2">
               <svg className="w-16 h-16 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
               </svg>
@@ -245,9 +249,9 @@ const NotificationPage = ({ selectedDeviceId }) => {
           ) : (
             <div className="space-y-3 max-h-[calc(100%-4rem)] overflow-y-auto pr-2">
               {notifications.map((notification, index) => (
-                <div 
-                  key={index} 
-                  className="p-4 bg-gray-900/50 rounded-xl border border-gray-700/50 hover:border-green-500/30 transition-all duration-200 slide-in"
+                <div
+                  key={index}
+                  className="p-4 bg-app/50 rounded-xl border border-line-soft hover:border-green-500/30 transition-all duration-200 slide-in"
                 >
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center space-x-3">
@@ -257,15 +261,15 @@ const NotificationPage = ({ selectedDeviceId }) => {
                         </svg>
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-gray-200">{notification.connectionId}</div>
-                        <div className="text-xs text-gray-400">{new Date(notification.timestamp).toLocaleString()}</div>
+                        <div className="text-sm font-medium text-text-soft">{notification.connectionId}</div>
+                        <div className="text-xs text-text-muted">{new Date(notification.timestamp).toLocaleString()}</div>
                       </div>
                     </div>
-                    <div className="text-xs text-gray-400 bg-gray-800/50 px-2 py-1 rounded-lg">
+                    <div className="text-xs text-text-muted bg-surface/50 px-2 py-1 rounded-lg">
                       {notification.subscriptionId}
                     </div>
                   </div>
-                  <div className="text-xs font-mono bg-gray-900 p-3 rounded-lg overflow-auto max-h-40 text-gray-300 border border-gray-700/50">
+                  <div className="text-xs font-mono bg-app p-3 rounded-lg overflow-auto max-h-40 text-text-soft border border-line-soft">
                     <pre>{JSON.stringify(notification.content, null, 2)}</pre>
                   </div>
                 </div>

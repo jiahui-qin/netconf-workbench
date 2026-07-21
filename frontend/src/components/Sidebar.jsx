@@ -101,7 +101,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
       case 'disconnected':
         return 'bg-red-500';
       default:
-        return 'bg-gray-500';
+        return 'bg-text-muted';
     }
   };
 
@@ -112,7 +112,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
       case 'error':
         return 'bg-orange-500';
       default:
-        return 'bg-gray-400';
+        return 'bg-text-muted';
     }
   };
 
@@ -123,7 +123,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
   };
 
   return (
-    <div className="w-72 bg-gradient-to-b from-gray-800 to-gray-900 p-5 overflow-y-auto border-r border-gray-700/60 flex flex-col">
+    <div className="w-80 bg-gradient-to-b from-surface to-app p-5 overflow-y-auto border-r border-line/60 flex flex-col">
       <div className="mb-6">
         <div className="flex items-center justify-between mb-1">
           <div className="flex items-center space-x-2">
@@ -133,46 +133,46 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                 <path d="M8 14c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-3H8v3zm-3-2h2v-4H5v4zm10-4v4h2v-4h-2z"/>
               </svg>
             </div>
-            <h2 className="text-xl font-bold text-white">Devices</h2>
+            <h2 className="text-xl font-bold text-text">Devices</h2>
           </div>
           {!loading && devices.length > 0 && (
             <div className="flex items-center space-x-1.5">
               <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[11px] font-semibold border border-green-500/20">
                 {devices.filter(d => d.status === 'connected').length} on
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-gray-700/60 text-gray-300 text-[11px] font-semibold border border-gray-600/40">
+              <span className="px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-[11px] font-semibold border border-line-soft/40">
                 {devices.length} total
               </span>
             </div>
           )}
         </div>
-        <p className="text-xs text-gray-400">Click to select for operations</p>
+        <p className="text-xs text-text-muted">Click to select for operations</p>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-          <span className="ml-3 text-gray-400">Loading...</span>
+          <span className="ml-3 text-text-muted">Loading...</span>
         </div>
       ) : devices.length === 0 ? (
-        <div className="bg-gray-700/50 rounded-xl p-6 text-center border border-gray-600">
-          <div className="w-12 h-12 mx-auto mb-3 text-gray-500">
+        <div className="bg-elevated/50 rounded-xl p-6 text-center border border-line-soft">
+          <div className="w-12 h-12 mx-auto mb-3 text-text-muted">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
           </div>
-          <p className="text-gray-400 text-sm">No devices yet</p>
-          <p className="text-gray-500 text-xs mt-1">Add a device to get started</p>
+          <p className="text-text-muted text-sm">No devices yet</p>
+          <p className="text-text-muted text-xs mt-1">Add a device to get started</p>
         </div>
       ) : (
         <ul className="space-y-3 flex-1">
           {devices.map((device) => (
             <li
               key={device.id}
-              className={`relative bg-gray-700/50 rounded-xl p-4 border transition-all duration-200 hover:shadow-md cursor-pointer ${
+              className={`relative bg-elevated/50 rounded-xl p-4 border transition-all duration-200 hover:shadow-md cursor-pointer overflow-hidden ${
                 selectedDeviceId === device.id
-                  ? 'border-blue-500 bg-gray-700/80 shadow-sm'
-                  : 'border-gray-600 hover:border-blue-500/50'
+                  ? 'border-blue-500 bg-elevated/80 shadow-sm'
+                  : 'border-line-soft hover:border-blue-500/50'
               }`}
               onClick={() => {
                 if (device.status === 'connected') {
@@ -184,19 +184,19 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                 <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-blue-500"></div>
               )}
               <div className="flex items-start justify-between">
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                   <div className="flex items-center space-x-3 mb-2">
-                    <h3 className="font-semibold text-white text-base">{device.id}</h3>
-                    <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-gray-900/60 shadow-sm`}></div>
+                    <h3 className="font-semibold text-text text-base truncate" title={device.id}>{device.id}</h3>
+                    <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-ring-base/60 shadow-sm`}></div>
                   </div>
-                  <div className="text-sm text-gray-300 flex items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <div className="text-sm text-text-soft flex items-center min-w-0 truncate" title={`${device.config.host}:${device.config.port}`}>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 mr-1.5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                     </svg>
                     {device.config.host}:{device.config.port}
                   </div>
                 </div>
-                
+
                 <div className="flex flex-col items-end space-y-2">
                   {/* 连接/断开按钮 */}
                   {device.status === 'disconnected' ? (
@@ -228,17 +228,17 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                       <span>Disconnect</span>
                     </button>
                   )}
-                  
+
                   {/* 心跳状态指示器 */}
                   <div className="flex items-center space-x-1">
-                    <span className="text-xs text-gray-400">Heartbeat</span>
-                    <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} ring-2 ring-gray-900/40 shadow-sm`}></div>
+                    <span className="text-xs text-text-muted">Heartbeat</span>
+                    <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} ring-2 ring-ring-base/40 shadow-sm`}></div>
                   </div>
                 </div>
               </div>
-              
+
               {/* 时间信息 */}
-              <div className="mt-3 pt-3 border-t border-gray-600 flex justify-between text-xs text-gray-400">
+              <div className="mt-3 pt-3 border-t border-line-soft flex justify-between text-xs text-text-muted">
                 <div className="flex items-center">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0a9 9 0 0118 0z" />

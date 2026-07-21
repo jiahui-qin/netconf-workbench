@@ -35,7 +35,7 @@ function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-900 text-white">
+    <div className="flex flex-col h-screen bg-app text-text">
       <Navbar 
         activeTab={activeTab} 
         setActiveTab={setActiveTab}
@@ -47,7 +47,7 @@ function App() {
           onSelectDevice={setSelectedDeviceId}
         />
         <div className="flex-1 p-4 overflow-auto main-content">
-          <div className="fade-in">
+          <div className="fade-in h-full">
             {renderActivePage()}
           </div>
         </div>

@@ -125,15 +125,15 @@ const ConnectionManager = ({ onClose }) => {
       case 'disconnected':
         return 'bg-red-500';
       default:
-        return 'bg-gray-500';
+        return 'bg-text-muted';
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden border border-gray-700">
+      <div className="bg-gradient-to-br from-surface to-app rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden border border-line">
         {/* 头部 */}
-        <div className="bg-gray-800 px-6 py-4 border-b border-gray-700 flex justify-between items-center">
+        <div className="bg-surface px-6 py-4 border-b border-line flex justify-between items-center">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -141,13 +141,13 @@ const ConnectionManager = ({ onClose }) => {
               </svg>
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">Manage Devices</h2>
-              <p className="text-sm text-gray-400">Add and manage your netconf devices</p>
+              <h2 className="text-xl font-bold text-text">Manage Devices</h2>
+              <p className="text-sm text-text-muted">Add and manage your netconf devices</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-gray-700 text-gray-400 hover:text-white transition-colors"
+            className="p-2 rounded-lg hover:bg-hover text-text-muted hover:text-text transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -161,8 +161,8 @@ const ConnectionManager = ({ onClose }) => {
             <button
               onClick={() => setShowAddForm(!showAddForm)}
               className={`w-full sm:w-auto px-5 py-3 rounded-xl font-medium flex items-center justify-center space-x-2 transition-all ${
-                showAddForm 
-                  ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' 
+                showAddForm
+                  ? 'bg-elevated hover:bg-hover text-text-soft'
                   : 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl'
               }`}
             >
@@ -175,15 +175,15 @@ const ConnectionManager = ({ onClose }) => {
 
           {/* 添加设备表单 */}
           {showAddForm && (
-            <div className="mb-8 bg-gray-700/50 rounded-2xl p-6 border border-gray-600">
-              <h3 className="text-lg font-semibold text-white mb-4">Add Device Configuration</h3>
+            <div className="mb-8 bg-elevated/50 rounded-2xl p-6 border border-line-soft">
+              <h3 className="text-lg font-semibold text-text mb-4">Add Device Configuration</h3>
               <form onSubmit={handleAddDevice} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Device Name (ID)</label>
+                    <label className="block text-sm font-medium text-text-soft mb-2">Device Name (ID)</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1 1 0 013 10V4a1 1 0 011-1z" />
                         </svg>
                       </div>
@@ -193,15 +193,15 @@ const ConnectionManager = ({ onClose }) => {
                         onChange={(e) => setNewDevice({ ...newDevice, id: e.target.value })}
                         placeholder="e.g., router-main"
                         required
-                        className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Host Address</label>
+                    <label className="block text-sm font-medium text-text-soft mb-2">Host Address</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9 3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                         </svg>
                       </div>
@@ -211,15 +211,15 @@ const ConnectionManager = ({ onClose }) => {
                         onChange={(e) => setNewDevice({ ...newDevice, host: e.target.value })}
                         placeholder="192.168.1.1"
                         required
-                        className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Port</label>
+                    <label className="block text-sm font-medium text-text-soft mb-2">Port</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                       </div>
@@ -227,15 +227,15 @@ const ConnectionManager = ({ onClose }) => {
                         type="number"
                         value={newDevice.port}
                         onChange={(e) => setNewDevice({ ...newDevice, port: e.target.value })}
-                        className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Username</label>
+                    <label className="block text-sm font-medium text-text-soft mb-2">Username</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0a4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
                       </div>
@@ -245,15 +245,15 @@ const ConnectionManager = ({ onClose }) => {
                         onChange={(e) => setNewDevice({ ...newDevice, username: e.target.value })}
                         placeholder="admin"
                         required
-                        className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Password</label>
+                    <label className="block text-sm font-medium text-text-soft mb-2">Password</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                       </div>
@@ -263,7 +263,7 @@ const ConnectionManager = ({ onClose }) => {
                         onChange={(e) => setNewDevice({ ...newDevice, password: e.target.value })}
                         placeholder="••••••••"
                         required
-                        className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
                   </div>
@@ -293,8 +293,8 @@ const ConnectionManager = ({ onClose }) => {
                 </div>
                 {testResult && (
                   <div className={`mt-4 p-4 rounded-xl ${
-                    testResult.success 
-                      ? 'bg-green-500/20 border border-green-500/50 text-green-300' 
+                    testResult.success
+                      ? 'bg-green-500/20 border border-green-500/50 text-green-300'
                       : 'bg-red-500/20 border border-red-500/50 text-red-300'
                   }`}>
                     <div className="flex items-center space-x-2">
@@ -317,8 +317,8 @@ const ConnectionManager = ({ onClose }) => {
 
           {/* 现有设备列表 */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <h3 className="text-lg font-semibold text-text mb-4 flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
               </svg>
               Devices
@@ -326,39 +326,39 @@ const ConnectionManager = ({ onClose }) => {
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="animate-spin rounded-full h-10 w-10 border-b-3 border-blue-500"></div>
-                <span className="ml-3 text-gray-400">Loading devices...</span>
+                <span className="ml-3 text-text-muted">Loading devices...</span>
               </div>
             ) : devices.length === 0 ? (
-              <div className="text-center py-12 bg-gray-700/30 rounded-xl border border-gray-600">
-                <div className="w-16 h-16 mx-auto mb-4 text-gray-500">
+              <div className="text-center py-12 bg-elevated/30 rounded-xl border border-line-soft">
+                <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                   </svg>
                 </div>
-                <p className="text-gray-400 text-lg mb-1">No devices yet</p>
-                <p className="text-gray-500 text-sm">Click "Add New Device" to add your first device</p>
+                <p className="text-text-muted text-lg mb-1">No devices yet</p>
+                <p className="text-text-muted text-sm">Click "Add New Device" to add your first device</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {devices.map((device) => (
-                  <div 
-                    key={device.id} 
-                    className="bg-gray-700/50 rounded-xl p-5 border border-gray-600 hover:border-blue-500/30 transition-all"
+                  <div
+                    key={device.id}
+                    className="bg-elevated/50 rounded-xl p-5 border border-line-soft hover:border-blue-500/30 transition-all"
                   >
                     <div className="flex justify-between items-start">
                       <div className="flex-1">
                         <div className="flex items-center space-x-3 mb-2">
-                          <h4 className="font-semibold text-white text-lg">{device.id}</h4>
+                          <h4 className="font-semibold text-text text-lg">{device.id}</h4>
                           <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)}`}></div>
                         </div>
-                        <div className="text-gray-300 flex items-center text-sm">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <div className="text-text-soft flex items-center text-sm">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9 3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                           </svg>
                           {device.config.host}:{device.config.port}
                         </div>
-                        <div className="text-gray-400 text-sm mt-1 flex items-center">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <div className="text-text-muted text-sm mt-1 flex items-center">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0a4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                           </svg>
                           {device.config.username}
@@ -366,7 +366,7 @@ const ConnectionManager = ({ onClose }) => {
                       </div>
                       <button
                         onClick={() => handleDeleteDevice(device.id)}
-                        className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                        className="p-2 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                         title="Delete device"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

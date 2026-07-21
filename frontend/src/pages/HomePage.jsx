@@ -63,16 +63,16 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
     switch (status) {
       case 'connected': return 'bg-green-500';
       case 'disconnected': return 'bg-red-500';
-      default: return 'bg-gray-500';
+      default: return 'bg-text-muted';
     }
   };
 
   return (
     <div className="h-full overflow-auto">
       {/* Hero 区 */}
-      <div className="relative mb-8 rounded-3xl overflow-hidden border border-gray-700/50 shadow-2xl">
+      <div className="relative mb-8 rounded-3xl overflow-hidden border border-line-soft shadow-2xl">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 via-purple-600/10 to-transparent"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(99,102,241,0.15),transparent_60%)]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgb(var(--c-accent)/0.15),transparent_60%)]"></div>
         <div className="relative p-8 md:p-10">
           <div className="flex items-center space-x-4 mb-4">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
@@ -84,15 +84,15 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
               <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
                 Netconf Tool
               </h1>
-              <p className="text-gray-300 text-sm md:text-base mt-1">
+              <p className="text-text-soft text-sm md:text-base mt-1">
                 Professional NETCONF device management — send RPCs, subscribe to notifications, inspect config.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 mt-5">
-            <span className="inline-flex items-center space-x-2 px-4 py-2 bg-gray-900/60 backdrop-blur rounded-full border border-gray-600/50">
-              <span className={`w-2.5 h-2.5 rounded-full ${connectedCount > 0 ? 'bg-green-400' : 'bg-gray-500'} ${connectedCount > 0 ? 'animate-pulse' : ''}`}></span>
-              <span className="text-sm text-gray-200 font-medium">
+            <span className="inline-flex items-center space-x-2 px-4 py-2 bg-app/60 backdrop-blur rounded-full border border-line-soft">
+              <span className={`w-2.5 h-2.5 rounded-full ${connectedCount > 0 ? 'bg-green-400' : 'bg-text-muted'} ${connectedCount > 0 ? 'animate-pulse' : ''}`}></span>
+              <span className="text-sm text-text-soft font-medium">
                 {loading ? 'Loading…' : `${connectedCount} / ${totalCount} devices connected`}
               </span>
             </span>
@@ -136,7 +136,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
 
       {/* 快捷入口 */}
       <div className="mb-8">
-        <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center space-x-2">
+        <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center space-x-2">
           <div className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></div>
           <span>Quick Actions</span>
         </h2>
@@ -174,24 +174,24 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
 
       {/* 设备速览 */}
       <div>
-        <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center space-x-2">
+        <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center space-x-2">
           <div className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></div>
           <span>Devices</span>
         </h2>
         {loading ? (
-          <div className="flex items-center justify-center py-10 text-gray-400">
+          <div className="flex items-center justify-center py-10 text-text-muted">
             <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-blue-500"></div>
             <span className="ml-3">Loading devices…</span>
           </div>
         ) : devices.length === 0 ? (
-          <div className="bg-gray-800/50 rounded-2xl p-8 text-center border border-gray-700/50">
-            <div className="w-14 h-14 mx-auto mb-3 text-gray-500">
+          <div className="bg-surface/50 rounded-2xl p-8 text-center border border-line-soft">
+            <div className="w-14 h-14 mx-auto mb-3 text-text-muted">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
               </svg>
             </div>
-            <p className="text-gray-300 font-medium">No devices yet</p>
-            <p className="text-gray-500 text-sm mt-1">Add a device to get started.</p>
+            <p className="text-text-soft font-medium">No devices yet</p>
+            <p className="text-text-muted text-sm mt-1">Add a device to get started.</p>
             <button
               onClick={onManageDevices}
               className="mt-4 px-5 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-xl text-sm font-medium transition-all transform hover:scale-105"
@@ -207,17 +207,17 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
               return (
                 <div
                   key={device.id}
-                  className={`relative bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-5 border transition-all duration-200 ${
+                  className={`relative bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-5 border transition-all duration-200 ${
                     isSelected
                       ? 'border-blue-500 shadow-lg shadow-blue-500/10'
-                      : 'border-gray-700/50 hover:border-blue-500/40 hover:shadow-md'
+                      : 'border-line-soft hover:border-blue-500/40 hover:shadow-md'
                   }`}
                 >
                   {isSelected && <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-blue-500"></div>}
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center space-x-3">
-                      <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-gray-900/50`}></div>
-                      <h3 className="font-semibold text-white text-base">{device.id}</h3>
+                      <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-ring-base/50`}></div>
+                      <h3 className="font-semibold text-text text-base">{device.id}</h3>
                     </div>
                     {isConnected ? (
                       <button
@@ -227,17 +227,17 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
                         Select & Open
                       </button>
                     ) : (
-                      <span className="px-3 py-1.5 bg-gray-700/60 text-gray-400 text-xs font-medium rounded-lg">
+                      <span className="px-3 py-1.5 bg-elevated/60 text-text-muted text-xs font-medium rounded-lg">
                         Disconnected
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center text-sm text-gray-400">
-                    <svg className="w-3.5 h-3.5 mr-1.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <div className="flex items-center text-sm text-text-muted">
+                    <svg className="w-3.5 h-3.5 mr-1.5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                     </svg>
                     {(device.config && device.config.host) ? `${device.config.host}:${device.config.port || 830}` : '-'}
-                    <span className="mx-2 text-gray-600">·</span>
+                    <span className="mx-2 text-text-disabled">·</span>
                     {(device.config && device.config.username) || '-'}
                   </div>
                 </div>
@@ -252,12 +252,12 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
 
 // 统计卡片
 const StatCard = ({ label, value, sub, accent, icon }) => (
-  <div className="bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-5 border border-gray-700/50 shadow-xl">
+  <div className="bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-5 border border-line-soft shadow-xl">
     <div className="flex items-center justify-between">
       <div>
-        <p className="text-xs uppercase tracking-wider text-gray-400 font-medium">{label}</p>
-        <p className="text-3xl font-bold text-white mt-1">{value}</p>
-        {sub && <p className="text-xs text-gray-500 mt-1">{sub}</p>}
+        <p className="text-xs uppercase tracking-wider text-text-muted font-medium">{label}</p>
+        <p className="text-3xl font-bold text-text mt-1">{value}</p>
+        {sub && <p className="text-xs text-text-muted mt-1">{sub}</p>}
       </div>
       <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${accent} flex items-center justify-center shadow-lg`}>
         <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -274,13 +274,13 @@ const ActionCard = ({ title, desc, accent, icon, onClick }) => (
     onClick={onClick}
     className={`text-left bg-gradient-to-br ${accent} rounded-2xl p-5 border transition-all duration-200 transform hover:scale-[1.03] hover:shadow-lg group`}
   >
-    <div className="w-10 h-10 rounded-xl bg-gray-900/40 flex items-center justify-center mb-3 group-hover:bg-gray-900/60 transition-colors">
+    <div className="w-10 h-10 rounded-xl bg-app/40 flex items-center justify-center mb-3 group-hover:bg-app/60 transition-colors">
       <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
       </svg>
     </div>
-    <h3 className="font-semibold text-white text-sm mb-1">{title}</h3>
-    <p className="text-xs text-gray-300/80 leading-relaxed">{desc}</p>
+    <h3 className="font-semibold text-text text-sm mb-1">{title}</h3>
+    <p className="text-xs text-text-soft/80 leading-relaxed">{desc}</p>
   </button>
 );
 

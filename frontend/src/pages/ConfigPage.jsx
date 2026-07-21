@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import { formatXml } from '../utils/xmlFormat';
+import { useTheme } from '../context/ThemeContext';
+import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 const ConfigPage = ({ selectedDeviceId }) => {
+  const { theme } = useTheme();
   const [config, setConfig] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -55,15 +58,15 @@ const ConfigPage = ({ selectedDeviceId }) => {
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="text-center p-8 bg-gray-800 rounded-2xl border border-gray-700 shadow-lg max-w-md">
-          <div className="w-16 h-16 mx-auto mb-4 text-gray-500">
+        <div className="text-center p-8 bg-surface rounded-2xl border border-line shadow-lg max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-white mb-2">Select a Device</h2>
-          <p className="text-gray-400 text-sm">Please connect and select a device from the sidebar to view configuration</p>
+          <h2 className="text-xl font-semibold text-text mb-2">Select a Device</h2>
+          <p className="text-text-muted text-sm">Please connect and select a device from the sidebar to view configuration</p>
         </div>
       </div>
     );
@@ -83,10 +86,10 @@ const ConfigPage = ({ selectedDeviceId }) => {
             Device Configuration
           </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-4 p-4 bg-gray-800/50 rounded-xl border border-gray-700/50">
+        <div className="flex flex-wrap items-center gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft">
           <div className="flex-1 min-w-[250px]">
-            <div className="text-sm font-medium text-gray-300 mb-1">Selected Device</div>
-            <div className="px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl text-gray-200">
+            <div className="text-sm font-medium text-text-soft mb-1">Selected Device</div>
+            <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">
               {selectedDeviceId}
             </div>
           </div>
@@ -117,14 +120,14 @@ const ConfigPage = ({ selectedDeviceId }) => {
         </div>
       </div>
 
-      <div className="flex-1 bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-6 border border-gray-700/50 shadow-xl">
+      <div className="flex-1 bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-6 border border-line-soft shadow-xl">
         <div className="flex items-center space-x-2 mb-4">
           <div className="w-2 h-6 rounded bg-gradient-to-b from-purple-500 to-indigo-500"></div>
-          <h3 className="text-lg font-semibold text-gray-200">Running Configuration</h3>
+          <h3 className="text-lg font-semibold text-text-soft">Running Configuration</h3>
         </div>
-        <div className="flex-1 h-[calc(100%-4rem)] rounded-xl overflow-hidden border border-gray-700/50">
+        <div className="flex-1 h-[calc(100%-4rem)] rounded-xl overflow-hidden border border-line-soft">
           {loading ? (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-3">
+            <div className="flex flex-col items-center justify-center h-full text-text-muted space-y-3">
               <svg className="animate-spin h-10 w-10 text-purple-500" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -136,7 +139,8 @@ const ConfigPage = ({ selectedDeviceId }) => {
               height="100%"
               defaultLanguage="xml"
               value={config}
-              theme="vs-dark"
+              theme={monacoThemeId(theme)}
+              beforeMount={registerMonacoThemes}
               options={{
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,

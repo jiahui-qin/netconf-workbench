@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import { formatXml, minifyXml, isXml } from '../utils/xmlFormat';
+import { useTheme } from '../context/ThemeContext';
+import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 const MessagePage = ({ selectedDeviceId }) => {
+  const { theme } = useTheme();
   const [message, setMessage] = useState('<rpc><get-config><source><running/></source><filter type="subtree"><configuration/></filter></get-config></rpc>');
   const [responseRaw, setResponseRaw] = useState('');      // 后端原始响应字符串
   const [responseView, setResponseView] = useState('formatted'); // 'formatted' | 'compressed'
@@ -119,14 +122,14 @@ const MessagePage = ({ selectedDeviceId }) => {
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="text-center p-8 bg-gray-800 rounded-2xl border border-gray-700 shadow-lg max-w-md">
-          <div className="w-16 h-16 mx-auto mb-4 text-gray-500">
+        <div className="text-center p-8 bg-surface rounded-2xl border border-line shadow-lg max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-white mb-2">Select a Device</h2>
-          <p className="text-gray-400 text-sm">Please connect and select a device from the sidebar to send Netconf messages</p>
+          <h2 className="text-xl font-semibold text-text mb-2">Select a Device</h2>
+          <p className="text-text-muted text-sm">Please connect and select a device from the sidebar to send Netconf messages</p>
         </div>
       </div>
     );
@@ -135,16 +138,16 @@ const MessagePage = ({ selectedDeviceId }) => {
   return (
     <div className="h-full flex flex-col space-y-4">
       {/* Header */}
-      <div className="bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-700">
+      <div className="bg-surface rounded-2xl p-6 shadow-lg border border-line">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white mb-2 flex items-center">
+            <h2 className="text-2xl font-bold text-text mb-2 flex items-center">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
               Netconf Message Console
             </h2>
-            <p className="text-gray-400 text-sm">Connected to: <span className="text-blue-400 font-medium">{selectedDeviceId}</span></p>
+            <p className="text-text-muted text-sm">Connected to: <span className="text-blue-400 font-medium">{selectedDeviceId}</span></p>
           </div>
 
           <div className="flex space-x-3">
@@ -193,22 +196,23 @@ const MessagePage = ({ selectedDeviceId }) => {
       {/* Editor Panels */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Request Panel */}
-        <div className="bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-700 flex flex-col">
+        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line flex flex-col">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-white flex items-center">
+            <h3 className="text-lg font-semibold text-text flex items-center">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
               </svg>
               Request (RPC)
             </h3>
           </div>
-          <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-gray-700">
+          <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line">
             <Editor
               height="100%"
               defaultLanguage="xml"
               value={message}
               onChange={(value) => setMessage(value || '')}
-              theme="vs-dark"
+              theme={monacoThemeId(theme)}
+              beforeMount={registerMonacoThemes}
               options={{
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
@@ -222,9 +226,9 @@ const MessagePage = ({ selectedDeviceId }) => {
         </div>
 
         {/* Response Panel */}
-        <div className="bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-700 flex flex-col">
+        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line flex flex-col">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h3 className="text-lg font-semibold text-white flex items-center">
+            <h3 className="text-lg font-semibold text-text flex items-center">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -236,17 +240,17 @@ const MessagePage = ({ selectedDeviceId }) => {
             {/* Response 工具栏：仅在有内容且是 XML 时显示（错误文本无格式化/压缩意义） */}
             {responseRaw && !isErrorResponse && isXml(responseRaw) && (
               <div className="flex items-center gap-2">
-                <div className="flex items-center bg-gray-700/50 rounded-lg p-0.5 border border-gray-600/40">
+                <div className="flex items-center bg-elevated/50 rounded-lg p-0.5 border border-line-soft/40">
                   <button
                     onClick={() => setResponseView('formatted')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'formatted' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-gray-600/50'}`}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'formatted' ? 'bg-blue-600 text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50'}`}
                     title="Pretty-print with indentation"
                   >
                     Format
                   </button>
                   <button
                     onClick={() => setResponseView('compressed')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'compressed' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-gray-600/50'}`}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'compressed' ? 'bg-blue-600 text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50'}`}
                     title="Compress to a single line"
                   >
                     Compress
@@ -254,7 +258,7 @@ const MessagePage = ({ selectedDeviceId }) => {
                 </div>
                 <button
                   onClick={handleCopy}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-700/60 hover:bg-gray-600 text-gray-200 transition-all flex items-center space-x-1 border border-gray-600/40"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all flex items-center space-x-1 border border-line-soft/40"
                   title="Copy to clipboard"
                 >
                   {copied ? (
@@ -275,7 +279,7 @@ const MessagePage = ({ selectedDeviceId }) => {
                 </button>
                 <button
                   onClick={handleDownload}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-700/60 hover:bg-gray-600 text-gray-200 transition-all flex items-center space-x-1 border border-gray-600/40"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all flex items-center space-x-1 border border-line-soft/40"
                   title="Download as .xml"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -286,11 +290,11 @@ const MessagePage = ({ selectedDeviceId }) => {
               </div>
             )}
           </div>
-          <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-gray-700">
+          <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line">
             {responseRaw ? (
               isErrorResponse ? (
                 // 错误文本降级为红色 <pre>，无语法高亮
-                <div className="h-full bg-gray-900 p-5 overflow-auto">
+                <div className="h-full bg-app p-5 overflow-auto">
                   <pre className="text-red-300 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
                 </div>
               ) : isXml(responseRaw) ? (
@@ -298,7 +302,8 @@ const MessagePage = ({ selectedDeviceId }) => {
                   height="100%"
                   defaultLanguage="xml"
                   value={responseDisplay}
-                  theme="vs-dark"
+                  theme={monacoThemeId(theme)}
+                  beforeMount={registerMonacoThemes}
                   options={{
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
@@ -312,14 +317,14 @@ const MessagePage = ({ selectedDeviceId }) => {
                   }}
                 />
               ) : (
-                <div className="h-full bg-gray-900 p-5 overflow-auto">
-                  <pre className="text-gray-200 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
+                <div className="h-full bg-app p-5 overflow-auto">
+                  <pre className="text-text-soft whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
                 </div>
               )
             ) : (
-              <div className="h-full flex items-center justify-center text-gray-500 bg-gray-900">
+              <div className="h-full flex items-center justify-center text-text-muted bg-app">
                 <div className="text-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 text-text-disabled" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                   <p>Response will appear here</p>
@@ -332,8 +337,8 @@ const MessagePage = ({ selectedDeviceId }) => {
 
       {/* History Panel */}
       {history.length > 0 && (
-        <div className="bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-700">
-          <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
+        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
+          <h3 className="text-lg font-semibold text-text mb-4 flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -341,16 +346,16 @@ const MessagePage = ({ selectedDeviceId }) => {
           </h3>
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {history.slice(-6).reverse().map((item) => (
-              <div 
-                key={item.id} 
-                className="p-3 bg-gray-700/50 rounded-xl border border-gray-600 hover:border-blue-500/50 transition-all cursor-pointer group"
+              <div
+                key={item.id}
+                className="p-3 bg-elevated/50 rounded-xl border border-line-soft hover:border-blue-500/50 transition-all cursor-pointer group"
                 onClick={() => handleSelectHistory(item)}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-white">{item.connectionId}</span>
-                  <span className="text-xs text-gray-400">{new Date(item.timestamp).toLocaleString()}</span>
+                  <span className="text-sm font-medium text-text">{item.connectionId}</span>
+                  <span className="text-xs text-text-muted">{new Date(item.timestamp).toLocaleString()}</span>
                 </div>
-                <div className="text-xs text-gray-400 truncate group-hover:text-gray-300 transition-colors">
+                <div className="text-xs text-text-muted truncate group-hover:text-text-soft transition-colors">
                   {item.message.substring(0, 120)}...
                 </div>
               </div>
