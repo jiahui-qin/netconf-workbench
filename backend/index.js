@@ -109,6 +109,9 @@ app.use((req, res, next) => {
 });
 
 // 定期广播连接状态
+// 注意：推送格式必须与 GET /api/connections 返回保持一致，
+// 前端 Sidebar 收到后会直接用这个数组覆盖本地 devices，
+// 缺少 config 字段会导致 device.config.host 访问 undefined 而崩溃。
 const broadcastConnectionStatus = () => {
   const connections = connectionManager.getAllConnections();
   const statuses = connections.map(conn => ({
@@ -116,7 +119,14 @@ const broadcastConnectionStatus = () => {
     status: conn.status,
     heartbeatStatus: conn.heartbeatStatus || 'unknown',
     lastActivity: conn.lastActivity,
-    lastHeartbeat: conn.lastHeartbeat
+    lastHeartbeat: conn.lastHeartbeat,
+    deviceCapabilities: conn.deviceCapabilities || [],
+    connectionError: conn.connectionError,
+    config: {
+      host: conn.config && conn.config.host,
+      port: conn.config && conn.config.port,
+      username: conn.config && conn.config.username
+    }
   }));
   io.emit('connectionStatusUpdate', statuses);
 };
@@ -138,6 +148,38 @@ io.on('connection', (socket) => {
 
 // 导出io实例供其他模块使用
 module.exports.io = io;
+
+// 优雅关闭：收到信号时停心跳、关连接、落盘，再退出
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\nReceived ${signal}, shutting down gracefully...`);
+
+  try {
+    // 给在途请求一点时间，然后关 HTTP 服务
+    server.close(() => { /* ignore */ });
+    // 关闭所有 netconf 连接并落盘设备配置
+    await connectionManager.shutdown();
+  } catch (e) {
+    console.error('Error during graceful shutdown:', e.message);
+  } finally {
+    console.log('Shutdown complete, exiting.');
+    process.exit(0);
+  }
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+// Windows 下 Ctrl+C 通常发 SIGINT；SIGBREAK 作为兜底
+if (process.platform === 'win32') {
+  process.on('SIGBREAK', () => gracefulShutdown('SIGBREAK'));
+}
+// uncaughtException 时也尝试清理，避免留下半开连接
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+  gracefulShutdown('uncaughtException');
+});
 
 // 启动服务器
 const PORT = process.env.PORT || 3001;

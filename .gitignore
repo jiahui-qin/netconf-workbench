@@ -48,3 +48,10 @@ test/TEST_REPORT.md
 
 # Help
 HELP.md
+
+# Persisted device data (contains encrypted credentials)
+backend/data/
+**/data/devices.json
+
+# ZCode agent workspace (plans, session state)
+.zcode/

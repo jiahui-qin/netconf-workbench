@@ -26,6 +26,13 @@ class NotificationManager {
   }
 
   // 设置通知监听器（幂等：同一订阅只会挂载一次）
+  //
+  // rpcStream 返回的 Observable 依次发：
+  //   1. rpc-reply（订阅确认，result 里有 ok 或 rpc-reply）
+  //   2. NotificationResult × N（真通知）
+  //   3. undefined（stop$ 触发后的停止信号）
+  // 这里只把真通知推给前端，过滤掉确认响应和停止信号，
+  // 否则订阅确认会被显示成一条假通知。
   setupNotificationListener(connectionId, subscriptionId, subscription) {
     // 确保只设置一次监听器
     if (!subscription.listening) {
@@ -33,6 +40,14 @@ class NotificationManager {
 
       subscription.stream.subscribe(
         (notification) => {
+          // 停止信号，忽略
+          if (notification === undefined || notification === null) return;
+          // 订阅确认 rpc-reply（库收到 create-subscription 的 ok 响应），忽略
+          const result = notification && notification.result;
+          if (result && typeof result === 'object') {
+            if (Object.prototype.hasOwnProperty.call(result, 'ok')) return;
+            if (Object.prototype.hasOwnProperty.call(result, 'rpc-reply')) return;
+          }
           this.handleNotification(connectionId, subscriptionId, notification);
         },
         (error) => {

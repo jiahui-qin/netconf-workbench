@@ -1,19 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import Editor from '@monaco-editor/react';
 import { io } from 'socket.io-client';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
+
+// 默认的 create-subscription XML。
+// NETCONF 标准订阅：订阅 NETCONF 流的通知。
+// 用户可在编辑器里改成带 filter 的形式，例如：
+//   <create-subscription>
+//     <stream>NETCONF</stream>
+//     <filter type="subtree"><configuration/></filter>
+//   </create-subscription>
+const DEFAULT_SUBSCRIPTION_XML = `<rpc>
+  <create-subscription>
+    <stream>NETCONF</stream>
+  </create-subscription>
+</rpc>`;
 
 const NotificationPage = ({ selectedDeviceId }) => {
   const [subscriptions, setSubscriptions] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [subscriptionXml, setSubscriptionXml] = useState(DEFAULT_SUBSCRIPTION_XML);
   const socketRef = useRef(null);
 
   useEffect(() => {
     // Initialize WebSocket connection
     socketRef.current = io(window.location.origin);
-    
+
     socketRef.current.on('notification', (data) => {
       setNotifications(prev => [data, ...prev]);
     });
@@ -32,27 +47,24 @@ const NotificationPage = ({ selectedDeviceId }) => {
     }
 
     try {
-      const subscription = {
-        filter: '<filter type="subtree"><configuration/></filter>',
-        stream: 'NETCONF',
-        startTime: new Date().toISOString()
-      };
-
+      setLoading(true);
       const result = await axios.post(`${API_URL}/api/notifications/subscribe`, {
         connectionId: selectedDeviceId,
-        subscription
+        message: subscriptionXml
       });
 
       setSubscriptions(prev => [...prev, {
         id: result.data.subscriptionId,
         connectionId: selectedDeviceId,
-        subscription
+        xml: subscriptionXml
       }]);
 
       alert('Subscription created successfully');
     } catch (error) {
       console.error('Error creating subscription:', error);
       alert('Failed to create subscription: ' + (error.response?.data?.error || error.message));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -139,6 +151,32 @@ const NotificationPage = ({ selectedDeviceId }) => {
         </div>
       </div>
 
+      {/* 订阅 XML 编辑器 */}
+      <div className="mb-6 bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-5 border border-gray-700/50 shadow-xl">
+        <div className="flex items-center space-x-2 mb-3">
+          <div className="w-2 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
+          <h3 className="text-lg font-semibold text-gray-200">Subscription XML</h3>
+          <span className="text-xs text-gray-500 ml-2">create-subscription RPC</span>
+        </div>
+        <div className="h-48 rounded-xl overflow-hidden border border-gray-700/50">
+          <Editor
+            height="100%"
+            defaultLanguage="xml"
+            value={subscriptionXml}
+            onChange={(value) => setSubscriptionXml(value || '')}
+            theme="vs-dark"
+            options={{
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              wordWrap: 'on',
+              fontSize: 13,
+              lineNumbers: 'on',
+              automaticLayout: true
+            }}
+          />
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
         <div className="bg-gradient-to-br from-gray-800/80 to-gray-900/80 rounded-2xl p-6 border border-gray-700/50 shadow-xl">
           <div className="flex items-center space-x-2 mb-4">
@@ -160,8 +198,8 @@ const NotificationPage = ({ selectedDeviceId }) => {
                     <div className="text-sm font-medium text-green-400">ID: {sub.id}</div>
                     <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
                   </div>
-                  <div className="text-xs text-gray-400 mb-3 truncate">
-                    {JSON.stringify(sub.subscription).substring(0, 80)}...
+                  <div className="text-xs text-gray-400 mb-3 truncate font-mono" title={sub.xml}>
+                    {sub.xml}
                   </div>
                   <button
                     onClick={() => handleUnsubscribe(sub.id)}

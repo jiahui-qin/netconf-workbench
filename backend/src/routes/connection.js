@@ -124,14 +124,21 @@ router.get('/:id', (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    // 先断开连接
+    // 先停心跳并清理连接（含 netconf.close），无论是否已连接
     try {
-      await connectionManager.disconnectDevice(id);
+      await connectionManager.closeConnection(id);
     } catch (e) {
-      // 忽略断开错误
+      // closeConnection 在 netconf.close 失败时会先 delete 再抛错，
+      // 这里忽略即可；若设备不存在则 fallback 到下面手动删除
+      if (!connectionManager.getConnectionsMap().has(id)) {
+        // 已被 closeConnection 清理，直接成功返回
+        return res.json({ id, message: 'Device deleted successfully' });
+      }
     }
-    // 然后从Map中删除
+    // 兜底：确保从 Map 中删除（例如 closeConnection 抛 'Connection not found'）
     connectionManager.getConnectionsMap().delete(id);
+    // 持久化删除结果
+    connectionManager.persistDevices();
     res.json({ id, message: 'Device deleted successfully' });
   } catch (error) {
     res.status(500).json({ error: error.message });

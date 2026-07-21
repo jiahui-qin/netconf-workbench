@@ -4,14 +4,16 @@ const connectionManager = require('../core/ConnectionManager');
 const notificationManager = require('../core/NotificationManager');
 
 // 创建订阅
+// 前端传 create-subscription 的原始 XML 字符串（payload: { connectionId, message }），
+// 后端解析后走 netconf-client 的 rpcStream。
 router.post('/subscribe', async (req, res) => {
   try {
-    const { connectionId, subscription } = req.body;
-    if (!connectionId || !subscription) {
-      return res.status(400).json({ error: 'Connection ID and subscription are required' });
+    const { connectionId, message } = req.body;
+    if (!connectionId || !message) {
+      return res.status(400).json({ error: 'Connection ID and message (create-subscription XML) are required' });
     }
 
-    const result = await connectionManager.subscribeNotification(connectionId, subscription);
+    const result = await connectionManager.subscribeNotification(connectionId, message);
     // 订阅创建成功后立即挂载监听器，不再依赖周期性扫描
     notificationManager.attachListener(connectionId, result.subscriptionId);
     res.json(result);
