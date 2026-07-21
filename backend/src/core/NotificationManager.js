@@ -1,5 +1,13 @@
 const connectionManager = require('./ConnectionManager');
-const io = require('../../index').io;
+
+// 注意：不能用 `const io = require('../../index').io` 在模块顶部取 io。
+// index.js 在 require 链中创建本模块时，尚未把 io 挂到 module.exports.io，
+// 顶部读取会拿到 undefined 并被冻结，后续 io.emit 会抛
+// "Cannot read properties of undefined (reading 'emit')" 触发 uncaughtException。
+// 这里改为懒查：每次需要 io 时再从 index.js 现取。
+function getIo() {
+  return require('../../index').io;
+}
 
 class NotificationManager {
   constructor() {
@@ -79,8 +87,13 @@ class NotificationManager {
       this.notifications = this.notifications.slice(-1000);
     }
 
-    // 通过WebSocket推送通知
-    io.emit('notification', notificationData);
+    // 通过WebSocket推送通知（懒查 io，避免循环依赖导致的 undefined）
+    const io = getIo();
+    if (io) {
+      io.emit('notification', notificationData);
+    } else {
+      console.warn('NotificationManager: socket.io instance not ready, notification not pushed');
+    }
   }
 
   // 获取通知历史
