@@ -38,9 +38,17 @@ class ConnectionManager {
     this.heartbeatIntervals = new Map();
     this.heartbeatIntervalMs = 30000; // 默认30秒心跳
     this.reconnectAttempts = new Map(); // 记录每个连接的重连次数，避免无限重连
+    // 心跳事件推送器：由 index.js 注入 (payload) => io.emit('heartbeatUpdate', payload)。
+    // 不在模块顶部 require io 以避免循环依赖（参考 NotificationManager 的处理）。
+    this.heartbeatEmitter = null;
 
     // 启动时从磁盘恢复已持久化的设备列表（仅注册，不自动连接）
     this.loadPersistedDevices();
+  }
+
+  // 由 index.js 启动后注入，让 checkHeartbeat 能把每次心跳结果实时推给前端
+  setHeartbeatEmitter(fn) {
+    this.heartbeatEmitter = typeof fn === 'function' ? fn : null;
   }
 
   // 从持久化存储加载设备
@@ -60,6 +68,7 @@ class ConnectionManager {
         lastActivity: new Date(),
         lastHeartbeat: null,
         heartbeatStatus: 'unknown',
+        heartbeatHistory: [],   // 每连接一份心跳历史（内存，上限 100 条）
         deviceCapabilities: [],
         connectionError: null
       });
@@ -95,6 +104,7 @@ class ConnectionManager {
       lastActivity: new Date(),
       lastHeartbeat: null,
       heartbeatStatus: 'unknown',
+      heartbeatHistory: [],   // 每连接一份心跳历史（内存，上限 100 条）
       deviceCapabilities: [],
       connectionError: null
     };
@@ -309,6 +319,7 @@ class ConnectionManager {
       connection.status = 'connected';
       // 心跳成功则清零重连计数
       this.reconnectAttempts.set(id, 0);
+      this.recordHeartbeat(connection, 'ok');
     } catch (error) {
       console.error(`Heartbeat failed for ${id}:`, error.message);
 
@@ -320,6 +331,7 @@ class ConnectionManager {
       connection.status = 'disconnected';
       connection.netconf = null;
       connection.connectionError = `Heartbeat failed: ${error.message}`;
+      this.recordHeartbeat(connection, 'error', error.message);
 
       // 尝试一次保守的自动重连：仅对曾被用户主动连接过的设备，
       // 且重连失败不会再次进入此分支递归（reconnectDevice 内部失败只记录不重试）
@@ -327,6 +339,37 @@ class ConnectionManager {
         console.error(`Auto-reconnect failed for ${id}:`, reconnectError.message);
       });
     }
+  }
+
+  // 记录一条心跳结果到 connection.heartbeatHistory 并实时推送给前端。
+  // 上限 100 条，超出裁掉最旧的。
+  recordHeartbeat(connection, status, message) {
+    const entry = { timestamp: new Date(), status };
+    if (status === 'error' && message) entry.message = message;
+
+    if (!Array.isArray(connection.heartbeatHistory)) {
+      connection.heartbeatHistory = [];
+    }
+    connection.heartbeatHistory.push(entry);
+    if (connection.heartbeatHistory.length > 100) {
+      connection.heartbeatHistory = connection.heartbeatHistory.slice(-100);
+    }
+
+    if (this.heartbeatEmitter) {
+      this.heartbeatEmitter({
+        connectionId: connection.id,
+        status,
+        timestamp: entry.timestamp,
+        ...(message ? { message } : {})
+      });
+    }
+  }
+
+  // 获取某连接的心跳历史（连接不存在返回 null，由路由层判断 404）
+  getHeartbeatHistory(connectionId) {
+    const connection = this.connections.get(connectionId);
+    if (!connection) return null;
+    return Array.isArray(connection.heartbeatHistory) ? connection.heartbeatHistory : [];
   }
 
   // 保守的自动重连：限制最大尝试次数，失败即放弃，依赖用户手动重连

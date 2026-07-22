@@ -7,28 +7,29 @@ class MessageHandler {
 
   // 发送Netconf消息
   async sendMessage(connectionId, message) {
+    const messageData = {
+      id: `msg_${Date.now()}`,
+      connectionId,
+      direction: 'outgoing',
+      message,
+      timestamp: new Date()
+    };
+    // 请求记录先入栈，无论后续成功失败都保留，让历史完整反映真实交互
+    this.messageHistory.push(messageData);
+
     try {
       const result = await connectionManager.executeRPC(connectionId, message);
-      
-      const messageData = {
-        id: `msg_${Date.now()}`,
-        connectionId,
-        direction: 'outgoing',
-        message,
-        timestamp: new Date()
-      };
 
       const responseData = {
         id: `msg_${Date.now()}_response`,
         connectionId,
         direction: 'incoming',
-        message: result, 
+        message: result,
         timestamp: new Date(),
         relatedMessageId: messageData.id
       };
 
       // 存储消息历史
-      this.messageHistory.push(messageData);
       this.messageHistory.push(responseData);
 
       // 限制历史消息数量
@@ -42,6 +43,23 @@ class MessageHandler {
         response: result
       };
     } catch (error) {
+      // 失败也记一条响应记录，前端历史能看到错误而非凭空消失。
+      // message 形态与成功不同（{error} vs {xml,result}），用 isError 标记区分，
+      // 前端 MessagePage 配对时按 isError 分支处理。
+      const errorResponse = {
+        id: `msg_${Date.now()}_response`,
+        connectionId,
+        direction: 'incoming',
+        message: { error: error.message },
+        timestamp: new Date(),
+        relatedMessageId: messageData.id,
+        isError: true
+      };
+      this.messageHistory.push(errorResponse);
+      if (this.messageHistory.length > 1000) {
+        this.messageHistory = this.messageHistory.slice(-1000);
+      }
+
       throw new Error(`Failed to send message: ${error.message}`);
     }
   }

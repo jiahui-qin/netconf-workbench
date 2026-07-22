@@ -73,6 +73,13 @@ const messageRoutes = require('./src/routes/message');
 const notificationRoutes = require('./src/routes/notification');
 const connectionManager = require('./src/core/ConnectionManager');
 
+// 注入心跳事件推送器：checkHeartbeat 每次记录心跳后会调用它，
+// 把结果实时推给所有前端（前端 HeartbeatHistoryModal 监听 heartbeatUpdate）。
+// 在这里注入而非 ConnectionManager 顶部 require io，避免循环依赖。
+connectionManager.setHeartbeatEmitter((payload) => {
+  io.emit('heartbeatUpdate', payload);
+});
+
 // 使用路由
 app.use('/api/connections', connectionRoutes);
 app.use('/api/messages', messageRoutes);

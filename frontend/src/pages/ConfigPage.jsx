@@ -7,32 +7,106 @@ import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
+// 构建 get-config RPC。
+// subtreeFilter 非空时拼成 <filter type="subtree">{filter}</filter>，
+// 空则不带 filter（取完整 running 配置）。
+// 注意：早期版本硬编码 <configuration/> 子树过滤，在 openconfig 设备上会报
+// "Subtree filter node without a namespace does not match any YANG nodes"，
+// 故默认改为无 filter，用户可按需填入模块化命名空间下的元素（如 <interfaces/>）。
+function buildGetConfigRpc(subtreeFilter) {
+  const trimmed = (subtreeFilter || '').trim();
+  if (!trimmed) {
+    return '<rpc><get-config><source><running/></source></get-config></rpc>';
+  }
+  return `<rpc><get-config><source><running/></source><filter type="subtree">${trimmed}</filter></get-config></rpc>`;
+}
+
+// 最小校验 subtree filter：非空时必须像单个 XML 元素（<.../> 或 <...>...</...>）。
+// 不做严格 XML 解析，避免阻塞用户；后端/设备会给出真正的校验反馈。
+function isValidSubtreeFilter(filter) {
+  const trimmed = (filter || '').trim();
+  if (!trimmed) return true; // 空合法
+  // 简单判定：以 < 开头，且以 /> 或 ></...> 收尾
+  if (!trimmed.startsWith('<')) return false;
+  if (trimmed.endsWith('/>')) return true;
+  if (trimmed.endsWith('>')) return true;
+  return false;
+}
+
+// 从 <rpc-reply><data>...</data></rpc-reply> 中提取 data 内部的配置内容。
+// 用 DOMParser 解析（浏览器原生，比正则可靠），保留命名空间（openconfig 等模块化命名空间有意义）。
+// 解析失败或无 data 节点时回退到 formatXml 原文，保证健壮。
+function extractConfigContent(xml) {
+  if (!xml || typeof xml !== 'string') return xml || '';
+  try {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    // 解析错误检测
+    if (doc.getElementsByTagName('parsererror').length > 0) {
+      return formatXml(xml);
+    }
+    // rpc-reply 可能在默认命名空间下，getElementsByTagName 仍能按 localName 命中
+    const rpcReply = doc.getElementsByTagName('rpc-reply')[0];
+    if (!rpcReply) return formatXml(xml);
+    const data = rpcReply.getElementsByTagName('data')[0];
+    if (!data) {
+      // 无 data（如 rpc-error），返回整个 rpc-reply 序列化内容
+      return formatXml(new XMLSerializer().serializeToString(rpcReply));
+    }
+    // 取 data 内部所有子节点序列化（保留命名空间声明）
+    const inner = Array.from(data.childNodes)
+      .map((node) => new XMLSerializer().serializeToString(node))
+      .join('\n');
+    return inner ? formatXml(inner) : '<!-- empty configuration -->';
+  } catch (e) {
+    return formatXml(xml);
+  }
+}
+
+// 检测 rpc-reply 是否包含 rpc-error（设备端错误）
+function hasRpcError(xml) {
+  if (!xml || typeof xml !== 'string') return false;
+  return xml.includes('<rpc-error');
+}
+
 const ConfigPage = ({ selectedDeviceId }) => {
   const { theme } = useTheme();
   const [config, setConfig] = useState('');
   const [loading, setLoading] = useState(false);
+  const [subtreeFilter, setSubtreeFilter] = useState(''); // 用户填的 subtree filter，空则取完整 running
+  const [error, setError] = useState('');                 // 设备端错误（rpc-error 或请求异常）
 
   const fetchConfig = async () => {
     if (!selectedDeviceId) {
       return;
     }
+    if (!isValidSubtreeFilter(subtreeFilter)) {
+      setError('Invalid subtree filter: must be an XML element like <interfaces/>');
+      return;
+    }
 
     try {
       setLoading(true);
-      // 使用get-config RPC获取配置
-      const getConfigMessage = '<rpc><get-config><source><running/></source><filter type="subtree"><configuration/></filter></get-config></rpc>';
+      setError('');
+      // 不再硬编码 <configuration/> filter（openconfig 设备会报错）；
+      // 用 buildGetConfigRpc 按用户输入拼装，默认取完整 running 配置。
+      const getConfigMessage = buildGetConfigRpc(subtreeFilter);
       const result = await axios.post(`${API_URL}/api/messages/send`, {
         connectionId: selectedDeviceId,
         message: getConfigMessage
       });
 
-      // 提取配置部分
       if (result.data.response) {
         const resp = result.data.response;
-        // 后端返回 { xml, result }，优先用原始 XML（与 MessagePage 响应行为一致：
-        // 设备原始 XML 未美化，这里用 formatXml 美化后再喂给只读 Monaco）
+        // 后端返回 { xml, result }，优先用原始 XML
         if (resp && typeof resp.xml === 'string') {
-          setConfig(formatXml(resp.xml));
+          // 设备端错误（rpc-error）：单独标记，编辑器里仍显示原文供排查
+          if (hasRpcError(resp.xml)) {
+            setError('Device returned an rpc-error. See content below for details.');
+            setConfig(formatXml(resp.xml));
+          } else {
+            // 正常响应：剥掉 <rpc-reply>/<data> 外壳，只显示配置内容
+            setConfig(extractConfigContent(resp.xml));
+          }
         } else if (resp && resp.result) {
           setConfig(JSON.stringify(resp.result, null, 2));
         } else {
@@ -41,9 +115,11 @@ const ConfigPage = ({ selectedDeviceId }) => {
       } else {
         setConfig('No configuration found');
       }
-    } catch (error) {
-      console.error('Error fetching config:', error);
-      setConfig('Error fetching configuration: ' + (error.response?.data?.error || error.message));
+    } catch (error_) {
+      console.error('Error fetching config:', error_);
+      const msg = error_.response?.data?.error || error_.message;
+      setError('Error fetching configuration: ' + msg);
+      setConfig('');
     } finally {
       setLoading(false);
     }
@@ -51,8 +127,12 @@ const ConfigPage = ({ selectedDeviceId }) => {
 
   useEffect(() => {
     if (selectedDeviceId) {
+      // 切换设备时重置 filter 和错误，重新拉取完整 running 配置
+      setSubtreeFilter('');
+      setError('');
       fetchConfig();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDeviceId]);
 
   if (!selectedDeviceId) {
@@ -86,14 +166,35 @@ const ConfigPage = ({ selectedDeviceId }) => {
             Device Configuration
           </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft">
-          <div className="flex-1 min-w-[250px]">
+        <div className="flex flex-wrap items-end gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft">
+          <div className="flex-1 min-w-[200px]">
             <div className="text-sm font-medium text-text-soft mb-1">Selected Device</div>
             <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">
               {selectedDeviceId}
             </div>
           </div>
-          <div className="pt-6">
+          <div className="flex-1 min-w-[260px]">
+            <label htmlFor="subtree-filter" className="block text-sm font-medium text-text-soft mb-1">
+              Subtree Filter
+              <span className="text-text-muted ml-2 font-normal">(empty = full running config)</span>
+            </label>
+            <input
+              id="subtree-filter"
+              type="text"
+              value={subtreeFilter}
+              onChange={(e) => setSubtreeFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  fetchConfig();
+                }
+              }}
+              placeholder="<interfaces/>"
+              spellCheck={false}
+              className="w-full px-4 py-3 bg-app border border-line rounded-xl text-text-soft font-mono text-sm placeholder:text-text-disabled focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-colors"
+            />
+          </div>
+          <div>
             <button
               onClick={fetchConfig}
               className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 rounded-xl font-medium transition-all duration-200 transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center space-x-2 shadow-lg"
@@ -125,6 +226,15 @@ const ConfigPage = ({ selectedDeviceId }) => {
           <div className="w-2 h-6 rounded bg-gradient-to-b from-purple-500 to-indigo-500"></div>
           <h3 className="text-lg font-semibold text-text-soft">Running Configuration</h3>
         </div>
+        {/* 错误条：设备端 rpc-error 或请求异常时显示，红色背景 + 圆形警示图标 */}
+        {error && (
+          <div className="mb-3 flex items-start space-x-2 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+            <svg className="h-5 w-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+            </svg>
+            <span className="break-all">{error}</span>
+          </div>
+        )}
         <div className="flex-1 h-[calc(100%-4rem)] rounded-xl overflow-hidden border border-line-soft">
           {loading ? (
             <div className="flex flex-col items-center justify-center h-full text-text-muted space-y-3">

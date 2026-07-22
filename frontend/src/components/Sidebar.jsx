@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import io from 'socket.io-client';
+import HeartbeatHistoryModal from './HeartbeatHistoryModal';
 
 // 根据环境确定API地址
 const API_URL = import.meta.env.VITE_API_URL || '';
@@ -10,6 +11,8 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
   const [loading, setLoading] = useState(true);
   const [socket, setSocket] = useState(null);
   const [connectingId, setConnectingId] = useState(null);
+  // 心跳历史模态框：存当前打开的设备 id，null 表示关闭
+  const [heartbeatModalDeviceId, setHeartbeatModalDeviceId] = useState(null);
 
   useEffect(() => {
     // 初始化Socket.IO连接
@@ -229,10 +232,24 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                     </button>
                   )}
 
-                  {/* 心跳状态指示器 */}
+                  {/* 心跳状态指示器 + 历史图标按钮 */}
                   <div className="flex items-center space-x-1">
                     <span className="text-xs text-text-muted">Heartbeat</span>
                     <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} ring-2 ring-ring-base/40 shadow-sm`}></div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHeartbeatModalDeviceId(device.id);
+                      }}
+                      className="ml-1 p-1 rounded-md text-text-muted hover:text-purple-400 hover:bg-hover/60 transition-colors"
+                      title="View heartbeat history"
+                      aria-label={`Heartbeat history for ${device.id}`}
+                    >
+                      {/* 小时钟图标 */}
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -265,6 +282,14 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* 心跳历史模态框 */}
+      {heartbeatModalDeviceId && (
+        <HeartbeatHistoryModal
+          deviceId={heartbeatModalDeviceId}
+          onClose={() => setHeartbeatModalDeviceId(null)}
+        />
       )}
     </div>
   );

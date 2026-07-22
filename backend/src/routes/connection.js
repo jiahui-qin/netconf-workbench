@@ -167,6 +167,20 @@ router.get('/:id/status/detail', (req, res) => {
   }
 });
 
+// 获取某连接的心跳历史（内存，上限 100 条，断开期间也保留直到进程重启）
+router.get('/:id/heartbeat-history', (req, res) => {
+  try {
+    const { id } = req.params;
+    const history = connectionManager.getHeartbeatHistory(id);
+    if (history === null) {
+      return res.status(404).json({ error: 'Connection not found' });
+    }
+    res.json({ connectionId: id, history });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // 清理闲置连接
 router.post('/cleanup', async (req, res) => {
   try {

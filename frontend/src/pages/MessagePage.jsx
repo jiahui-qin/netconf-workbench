@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import { formatXml, minifyXml, isXml } from '../utils/xmlFormat';
@@ -6,6 +6,43 @@ import { useTheme } from '../context/ThemeContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
+
+// 后端历史是 outgoing/incoming 成对记录（incoming 的 relatedMessageId 指向 outgoing.id）。
+// 这里把它们配对成单条 { id, request, response, timestamp, isError } 供列表渲染。
+// 响应记录的 message 字段：成功时是库的 {xml, result}，失败时是 {error}（带 isError:true）。
+function pairHistory(records) {
+  const outgoing = new Map();
+  const pairs = [];
+  for (const r of records) {
+    if (r.direction === 'outgoing') {
+      outgoing.set(r.id, r);
+    }
+  }
+  for (const r of records) {
+    if (r.direction !== 'incoming') continue;
+    const req = r.relatedMessageId ? outgoing.get(r.relatedMessageId) : null;
+    if (!req) continue; // 残留的 incoming（理论上不会发生），跳过
+    const isError = !!r.isError;
+    let responseContent;
+    if (isError) {
+      responseContent = 'Error: ' + (r.message?.error || 'Unknown error');
+    } else {
+      const m = r.message;
+      responseContent = (m && typeof m.xml === 'string')
+        ? m.xml
+        : (typeof m === 'string' ? m : JSON.stringify(m, null, 2));
+    }
+    pairs.push({
+      id: req.id,
+      connectionId: req.connectionId,
+      request: req.message,
+      response: responseContent,
+      isError,
+      timestamp: r.timestamp
+    });
+  }
+  return pairs;
+}
 
 const MessagePage = ({ selectedDeviceId }) => {
   const { theme } = useTheme();
@@ -15,8 +52,29 @@ const MessagePage = ({ selectedDeviceId }) => {
   const [isErrorResponse, setIsErrorResponse] = useState(false); // 非 XML（如 Error: ...）时降级
   const [copied, setCopied] = useState(false);             // Copy 按钮的瞬时反馈
   const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState([]);              // 配对后的历史项 {id, request, response, isError, timestamp}
   const [isFormatting, setIsFormatting] = useState(false);
+
+  // 拉取后端历史并配对。selectedDeviceId 变化或发完消息后调用。
+  const refreshHistory = useCallback(async () => {
+    if (!selectedDeviceId) {
+      setHistory([]);
+      return;
+    }
+    try {
+      const res = await axios.get(`${API_URL}/api/messages/history`, {
+        params: { connectionId: selectedDeviceId, limit: 100 }
+      });
+      setHistory(pairHistory(res.data || []));
+    } catch (error) {
+      console.error('Error fetching message history:', error);
+      setHistory([]);
+    }
+  }, [selectedDeviceId]);
+
+  useEffect(() => {
+    refreshHistory();
+  }, [refreshHistory]);
 
   // 派生：根据视图模式计算最终展示内容。
   // XML 响应可在 formatted / compressed 间切换；错误响应固定原样。
@@ -62,22 +120,15 @@ const MessagePage = ({ selectedDeviceId }) => {
       setResponseView(isXml(respContent) ? 'formatted' : 'compressed');
       setCopied(false);
 
-      // Add to history
-      setHistory(prev => [
-        ...prev,
-        {
-          id: Date.now(),
-          connectionId: selectedDeviceId,
-          message,
-          response: result.data.response,
-          timestamp: new Date()
-        }
-      ]);
+      // 后端已记录历史，刷新即可（不再本地 push）
+      refreshHistory();
     } catch (error) {
       console.error('Error sending message:', error);
       setResponseRaw('Error: ' + (error.response?.data?.error || error.message));
       setIsErrorResponse(true);
       setCopied(false);
+      // 失败也记录了历史，刷新以显示这条失败记录
+      refreshHistory();
     } finally {
       setLoading(false);
     }
@@ -115,8 +166,27 @@ const MessagePage = ({ selectedDeviceId }) => {
     URL.revokeObjectURL(url);
   };
 
+  // 点击历史项：同时回填请求和响应面板（相对旧版只回填请求的改进）
   const handleSelectHistory = (item) => {
-    setMessage(item.message);
+    setMessage(item.request);
+    setResponseRaw(item.response);
+    setIsErrorResponse(item.isError);
+    setResponseView(isXml(item.response) ? 'formatted' : 'compressed');
+    setCopied(false);
+  };
+
+  // 清空当前设备的历史（调后端 DELETE）
+  const handleClearHistory = async () => {
+    if (!selectedDeviceId) return;
+    try {
+      await axios.delete(`${API_URL}/api/messages/history`, {
+        params: { connectionId: selectedDeviceId }
+      });
+      setHistory([]);
+    } catch (error) {
+      console.error('Error clearing message history:', error);
+      alert('Failed to clear history: ' + (error.response?.data?.error || error.message));
+    }
   };
 
   if (!selectedDeviceId) {
@@ -338,26 +408,45 @@ const MessagePage = ({ selectedDeviceId }) => {
       {/* History Panel */}
       {history.length > 0 && (
         <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
-          <h3 className="text-lg font-semibold text-text mb-4 flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            Recent Messages
-          </h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-text flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Recent Messages
+              <span className="ml-3 px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-xs font-medium border border-line-soft/40">
+                {history.length}
+              </span>
+            </h3>
+            <button
+              onClick={handleClearHistory}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft hover:text-text transition-all flex items-center space-x-1 border border-line-soft/40"
+              title="Clear history for this device"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span>Clear</span>
+            </button>
+          </div>
           <div className="space-y-2 max-h-48 overflow-y-auto">
-            {history.slice(-6).reverse().map((item) => (
+            {history.slice(-20).reverse().map((item) => (
               <div
                 key={item.id}
                 className="p-3 bg-elevated/50 rounded-xl border border-line-soft hover:border-blue-500/50 transition-all cursor-pointer group"
                 onClick={() => handleSelectHistory(item)}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-text">{item.connectionId}</span>
-                  <span className="text-xs text-text-muted">{new Date(item.timestamp).toLocaleString()}</span>
+                  <div className="flex items-center space-x-2 min-w-0">
+                    {/* 响应状态点：绿 ok / 红 error */}
+                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.isError ? 'bg-red-500' : 'bg-green-500'}`}></span>
+                    <span className="text-xs font-mono text-text-soft truncate">{item.request.substring(0, 100)}</span>
+                  </div>
+                  <span className="text-xs text-text-muted flex-shrink-0 ml-2">{new Date(item.timestamp).toLocaleString()}</span>
                 </div>
-                <div className="text-xs text-text-muted truncate group-hover:text-text-soft transition-colors">
-                  {item.message.substring(0, 120)}...
-                </div>
+                {item.isError && (
+                  <div className="text-xs text-red-400 truncate mt-1">{item.response}</div>
+                )}
               </div>
             ))}
           </div>
