@@ -4,6 +4,7 @@ import axios from 'axios';
 import { formatXml } from '../utils/xmlFormat';
 import { useTheme } from '../context/ThemeContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
+import * as yangApi from '../utils/yangApi';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -74,6 +75,9 @@ const ConfigPage = ({ selectedDeviceId }) => {
   const [loading, setLoading] = useState(false);
   const [subtreeFilter, setSubtreeFilter] = useState(''); // 用户填的 subtree filter，空则取完整 running
   const [error, setError] = useState('');                 // 设备端错误（rpc-error 或请求异常）
+  const [parsedJson, setParsedJson] = useState('');       // 反向解析结果（JSON 文本）
+  const [parseError, setParseError] = useState('');       // 反向解析错误
+  const [isParsing, setIsParsing] = useState(false);
 
   const fetchConfig = async () => {
     if (!selectedDeviceId) {
@@ -130,10 +134,31 @@ const ConfigPage = ({ selectedDeviceId }) => {
       // 切换设备时重置 filter 和错误，重新拉取完整 running 配置
       setSubtreeFilter('');
       setError('');
+      setParsedJson('');
+      setParseError('');
       fetchConfig();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDeviceId]);
+
+  // 反向解析当前展示的配置内容为 JSON。
+  // ConfigPage 展示的是剥掉 <rpc-reply>/<data> 外壳的配置片段，用 fragment 模式；
+  // 模块从根元素 xmlns 推断，无需用户指定。
+  const handleParseConfig = async () => {
+    if (!config) return;
+    setIsParsing(true);
+    setParseError('');
+    setParsedJson('');
+    try {
+      const result = await yangApi.parseXml({ xml: config, mode: 'fragment' });
+      const data = result.data !== undefined ? result.data : result;
+      setParsedJson(JSON.stringify(data, null, 2));
+    } catch (e) {
+      setParseError(e.message);
+    } finally {
+      setIsParsing(false);
+    }
+  };
 
   if (!selectedDeviceId) {
     return (
@@ -222,9 +247,26 @@ const ConfigPage = ({ selectedDeviceId }) => {
       </div>
 
       <div className="flex-1 bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-6 border border-line-soft shadow-xl">
-        <div className="flex items-center space-x-2 mb-4">
-          <div className="w-2 h-6 rounded bg-gradient-to-b from-purple-500 to-indigo-500"></div>
-          <h3 className="text-lg font-semibold text-text-soft">Running Configuration</h3>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-2">
+            <div className="w-2 h-6 rounded bg-gradient-to-b from-purple-500 to-indigo-500"></div>
+            <h3 className="text-lg font-semibold text-text-soft">Running Configuration</h3>
+          </div>
+          <button
+            onClick={handleParseConfig}
+            disabled={isParsing || !config}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-400 transition-all flex items-center space-x-1 border border-emerald-500/30 disabled:opacity-50"
+            title="用 YANG 模型把配置 XML 解析回 JSON"
+          >
+            {isParsing ? (
+              <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-emerald-400"></div>
+            ) : (
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+              </svg>
+            )}
+            <span>{isParsing ? '解析中...' : '解析为 JSON'}</span>
+          </button>
         </div>
         {/* 错误条：设备端 rpc-error 或请求异常时显示，红色背景 + 圆形警示图标 */}
         {error && (
@@ -264,6 +306,49 @@ const ConfigPage = ({ selectedDeviceId }) => {
             />
           )}
         </div>
+
+        {/* 反向解析结果：点「解析为 JSON」后展示 */}
+        {(parsedJson || parseError) && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-sm font-semibold text-emerald-400 flex items-center">
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                </svg>
+                解析为 JSON
+              </h4>
+              <button
+                onClick={() => { setParsedJson(''); setParseError(''); }}
+                className="px-2.5 py-1 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all border border-line-soft/40"
+              >
+                关闭
+              </button>
+            </div>
+            {parseError ? (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm break-all">{parseError}</div>
+            ) : (
+              <div className="h-56 rounded-xl overflow-hidden border border-line-soft">
+                <Editor
+                  height="100%"
+                  defaultLanguage="json"
+                  value={parsedJson}
+                  theme={monacoThemeId(theme)}
+                  beforeMount={registerMonacoThemes}
+                  options={{
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    wordWrap: 'on',
+                    readOnly: true,
+                    fontSize: 13,
+                    lineNumbers: 'on',
+                    automaticLayout: true,
+                    folding: true
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

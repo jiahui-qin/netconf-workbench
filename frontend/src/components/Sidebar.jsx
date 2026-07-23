@@ -13,6 +13,8 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
   const [connectingId, setConnectingId] = useState(null);
   // 心跳历史模态框：存当前打开的设备 id，null 表示关闭
   const [heartbeatModalDeviceId, setHeartbeatModalDeviceId] = useState(null);
+  // 设备能力（YANG 模块）展开的设备 id，null 表示全部折叠
+  const [expandedCapDeviceId, setExpandedCapDeviceId] = useState(null);
 
   useEffect(() => {
     // 初始化Socket.IO连接
@@ -123,6 +125,29 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
     if (!dateStr) return '-';
     const date = new Date(dateStr);
     return date.toLocaleTimeString();
+  };
+
+  // 从 NETCONF 能力 URI 里提取 YANG 模块名与版本。
+  // 典型形如：urn:ietf:params:xml:ns:yang:ietf-interfaces?module=ietf-interfaces&revision=2018-02-20
+  // 或简单：urn:ietf:params:netconf:base:1.1（这类没有 module=，归入「其它」不展示）
+  const parseCapModules = (capabilities) => {
+    if (!Array.isArray(capabilities)) return [];
+    const seen = new Map();
+    for (const cap of capabilities) {
+      if (typeof cap !== 'string') continue;
+      const qIdx = cap.indexOf('?');
+      const base = qIdx >= 0 ? cap.slice(0, qIdx) : cap;
+      const query = qIdx >= 0 ? cap.slice(qIdx + 1) : '';
+      const params = new URLSearchParams(query);
+      const mod = params.get('module');
+      const rev = params.get('revision');
+      // 只关心 yang: 命名空间的模块；base/notification 等协议能力跳过
+      if (!mod || !base.includes('yang:')) continue;
+      if (!seen.has(mod)) seen.set(mod, rev || '');
+    }
+    return Array.from(seen.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, revision]) => ({ name, revision }));
   };
 
   return (
@@ -269,7 +294,48 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                   {device.config.username}
                 </div>
               </div>
-              
+
+              {/* 设备能力（YANG 模块）：仅连接成功且有模块时展示，可点击展开列表 */}
+              {device.status === 'connected' && (() => {
+                const modules = parseCapModules(device.deviceCapabilities);
+                if (modules.length === 0) return null;
+                const expanded = expandedCapDeviceId === device.id;
+                return (
+                  <div className="mt-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedCapDeviceId(expanded ? null : device.id);
+                      }}
+                      className="w-full flex items-center justify-between text-xs text-text-muted hover:text-emerald-400 transition-colors group"
+                      title="设备通告的 YANG 模块"
+                    >
+                      <span className="flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1 text-emerald-400/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                        </svg>
+                        {modules.length} 个 YANG 模块
+                      </span>
+                      <svg className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    {expanded && (
+                      <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg bg-app/60 border border-line-soft/50 p-2 space-y-0.5">
+                        {modules.map((m) => (
+                          <div key={m.name} className="flex items-center justify-between text-[11px] text-text-soft font-mono leading-relaxed">
+                            <span className="truncate" title={m.name}>{m.name}</span>
+                            {m.revision && (
+                              <span className="text-text-muted ml-2 flex-shrink-0">{m.revision}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* 选中状态提示 */}
               {selectedDeviceId === device.id && (
                 <div className="mt-2 pt-2 border-t border-blue-500/30 text-blue-400 text-xs flex items-center">

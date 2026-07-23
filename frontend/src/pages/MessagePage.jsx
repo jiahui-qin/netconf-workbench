@@ -4,6 +4,8 @@ import axios from 'axios';
 import { formatXml, minifyXml, isXml } from '../utils/xmlFormat';
 import { useTheme } from '../context/ThemeContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
+import YangGeneratorModal from '../components/YangGeneratorModal';
+import * as yangApi from '../utils/yangApi';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -54,6 +56,10 @@ const MessagePage = ({ selectedDeviceId }) => {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);              // 配对后的历史项 {id, request, response, isError, timestamp}
   const [isFormatting, setIsFormatting] = useState(false);
+  const [showYangGen, setShowYangGen] = useState(false);   // YANG 生成器模态
+  const [parsedJson, setParsedJson] = useState('');        // 反向解析结果（JSON 文本）
+  const [parseError, setParseError] = useState('');        // 反向解析错误
+  const [isParsing, setIsParsing] = useState(false);
 
   // 拉取后端历史并配对。selectedDeviceId 变化或发完消息后调用。
   const refreshHistory = useCallback(async () => {
@@ -189,6 +195,25 @@ const MessagePage = ({ selectedDeviceId }) => {
     }
   };
 
+  // 反向解析当前响应：rpc-reply 用 reply 模式，否则 fragment
+  const handleParseResponse = async () => {
+    if (!responseRaw) return;
+    setIsParsing(true);
+    setParseError('');
+    setParsedJson('');
+    try {
+      const mode = yangApi.inferParseMode(responseRaw);
+      const result = await yangApi.parseXml({ xml: responseRaw, mode });
+      // 对象型结果直接是解析数据；fragment 返回的是裸数据对象
+      const data = result.data !== undefined ? result.data : result;
+      setParsedJson(JSON.stringify(data, null, 2));
+    } catch (e) {
+      setParseError(e.message);
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -221,6 +246,16 @@ const MessagePage = ({ selectedDeviceId }) => {
           </div>
 
           <div className="flex space-x-3">
+            <button
+              onClick={() => setShowYangGen(true)}
+              className="px-5 py-3 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center space-x-2"
+              title="用 YANG 模型驱动生成 NETCONF XML"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>从 YANG 生成</span>
+            </button>
             <button
               onClick={handleFormatMessage}
               className="px-5 py-3 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center space-x-2 disabled:opacity-50"
@@ -357,6 +392,21 @@ const MessagePage = ({ selectedDeviceId }) => {
                   </svg>
                   <span>Download</span>
                 </button>
+                <button
+                  onClick={handleParseResponse}
+                  disabled={isParsing}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-400 transition-all flex items-center space-x-1 border border-emerald-500/30 disabled:opacity-50"
+                  title="用 YANG 模型把响应 XML 解析回 JSON"
+                >
+                  {isParsing ? (
+                    <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-emerald-400"></div>
+                  ) : (
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                  )}
+                  <span>{isParsing ? '解析中...' : '解析为 JSON'}</span>
+                </button>
               </div>
             )}
           </div>
@@ -405,6 +455,49 @@ const MessagePage = ({ selectedDeviceId }) => {
         </div>
       </div>
 
+      {/* 反向解析结果：点「解析为 JSON」后在此展示 */}
+      {(parsedJson || parseError) && (
+        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-lg font-semibold text-text flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+              </svg>
+              解析为 JSON
+            </h3>
+            <button
+              onClick={() => { setParsedJson(''); setParseError(''); }}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all border border-line-soft/40"
+            >
+              关闭
+            </button>
+          </div>
+          {parseError ? (
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm break-all">{parseError}</div>
+          ) : (
+            <div className="h-64 rounded-xl overflow-hidden border border-line">
+              <Editor
+                height="100%"
+                defaultLanguage="json"
+                value={parsedJson}
+                theme={monacoThemeId(theme)}
+                beforeMount={registerMonacoThemes}
+                options={{
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  wordWrap: 'on',
+                  readOnly: true,
+                  fontSize: 13,
+                  lineNumbers: 'on',
+                  automaticLayout: true,
+                  folding: true
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* History Panel */}
       {history.length > 0 && (
         <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
@@ -452,6 +545,15 @@ const MessagePage = ({ selectedDeviceId }) => {
           </div>
         </div>
       )}
+
+      {/* YANG 生成器模态 */}
+      <YangGeneratorModal
+        show={showYangGen}
+        onClose={() => setShowYangGen(false)}
+        onInsert={setMessage}
+        onSend={handleSendMessage}
+        selectedDeviceId={selectedDeviceId}
+      />
     </div>
   );
 };

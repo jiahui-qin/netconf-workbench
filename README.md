@@ -9,6 +9,7 @@
 - 💬 **Netconf消息** - 发送和接收Netconf XML消息，支持历史记录
 - 🔔 **实时通知** - 订阅和接收设备通知
 - ⚙️ **配置管理** - 查看和管理设备配置
+- 🧩 **YANG 插件** - 基于 [yang-xml-gen](../yang-xml-gen) 用 YANG 模型驱动生成 / 解析 / 校验 NETCONF XML（可选，需另装 Python 依赖）
 - 🎨 **现代化界面** - 响应式设计，深色主题，流畅动画
 - 📦 **开箱即用** - 支持打包成独立可执行文件
 - 🐳 **Docker支持** - 一键部署容器化应用
@@ -186,6 +187,62 @@ docker run -d -p 3001:3001 --name netconf-tool netconf-tool
 docker-compose up -d
 ```
 
+## 🧩 YANG 插件（可选）
+
+Netconf Tool 内置一个可选的 **YANG 模型驱动** 插件，基于同仓库的 [`yang-xml-gen`](../yang-xml-gen) 项目，让你不用手写 NETCONF XML：
+
+- **正向生成**：选 YANG 模型 + 根节点 → 填数据 → 自动生成 `edit-config` / `get-config` / `get` / `rpc` / 裸 XML
+- **反向解析**：把设备返回的 `<rpc-reply>` 或配置片段解析回 JSON
+- **内联校验**：发送前按 YANG 类型约束做预检，越界/类型不符会给出告警（非阻断）
+
+插件**默认启用但懒加载**：未安装 Python 依赖时主服务照常启动，只在调用 `/api/yanggen/*` 时返回 503 + 安装提示。
+
+### 安装
+
+插件需要一个能跑的 Python（3.8+）和同仓的 `yang-xml-gen`：
+
+```bash
+# 1. 确保有 Python（Windows 可装官方 python.org 版本或用 py launcher）
+python --version
+
+# 2. 安装 yang-xml-gen（开发态，editable）
+cd ../yang-xml-gen
+pip install -e .
+# 若 pip 不在 PATH：python -m pip install -e .
+```
+
+装好后回 netconfSub 正常 `npm start` 即可，无需额外配置。
+
+### 配置项
+
+下列环境变量可在启动前设置（都有默认值，通常不用动）：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `YANG_GEN_ENABLED` | `true` | 设为 `false` 完全禁用插件 |
+| `YANG_GEN_PYTHON` | 自动探测 `python` / `python3` / `py` | Python 可执行路径 |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models`（相对 backend） | YANG 模型目录 |
+
+### 验证
+
+启动后访问状态接口，应返回 `enabled: true` 且 `moduleCount > 0`：
+
+```bash
+curl http://localhost:3001/api/yanggen/status
+# {"enabled":true,"ready":false,"python":"python","modelsDir":"...","moduleCount":102,...}
+```
+
+> `ready: false` 是正常的——worker 在首次调用 `/api/yanggen/modules` 时才会启动（懒加载）。调用一次后 `ready` 变 `true`。
+
+前端用法：`Messages` 标签页点「从 YANG 生成」打开生成器面板；响应区/`Config` 标签页点「解析为 JSON」做反向解析。
+
+### 常见问题
+
+- **`/api/yanggen/*` 返回 503**：未找到 Python 或未 `pip install -e ../yang-xml-gen`。按上面「安装」步骤装好。
+- **`moduleCount: 0`**：models 目录找不到。检查 `YANG_GEN_MODELS_DIR` 是否指向正确的目录，或保持默认（与 yang-xml-gen 同仓时通常不用设）。
+- **首次调用较慢（几秒）**：worker 启动时要解析全部 YANG 模型，只发生一次，之后常驻复用。
+- **生成器产出的 XML 带 `nc:` 前缀能直接发送吗**：能。发送管线会自动识别并剥离 NETCONF base 命名空间前缀（`<nc:rpc xmlns:nc="...">`），无需手动改写。手写的带前缀 XML 同样支持。
+
 ## 📖 使用说明
 
 ### 1. 访问应用
@@ -202,9 +259,11 @@ docker-compose up -d
 ### 3. 发送Netconf消息
 
 - 在 `Messages` 标签页中选择一个连接
-- 编辑或输入Netconf XML消息
+- 编辑或输入Netconf XML消息（支持带 `nc:` 命名空间前缀的 `<rpc>`）
 - 点击 `Send Message` 发送
 - 查看响应和历史消息记录
+- 不想手写 XML？点「从 YANG 生成」用 YANG 模型驱动生成报文（需启用 YANG 插件，见上文）
+- 响应区点「解析为 JSON」可把设备返回的 `<rpc-reply>` 反向解析回结构化数据（需启用 YANG 插件）
 
 ### 4. 订阅通知
 
@@ -229,10 +288,14 @@ netconfSub/
 │   │   │   ├── MessageHandler.js         # 消息处理
 │   │   │   ├── NotificationManager.js    # 通知管理
 │   │   │   └── errors.js                 # 连接错误分类
+│   │   ├── plugins/
+│   │   │   └── yanggen/
+│   │   │       └── Client.js             # YANG 插件 Python worker 管理器
 │   │   └── routes/
 │   │       ├── connection.js             # 连接API
 │   │       ├── message.js                # 消息API
-│   │       └── notification.js           # 通知API
+│   │       ├── notification.js           # 通知API
+│   │       └── yanggen.js                # YANG 插件API
 │   ├── index.js                          # 后端入口
 │   └── package.json
 ├── frontend/
@@ -240,11 +303,14 @@ netconfSub/
 │   │   ├── components/
 │   │   │   ├── Navbar.jsx
 │   │   │   ├── Sidebar.jsx
-│   │   │   └── ConnectionManager.jsx
+│   │   │   ├── ConnectionManager.jsx
+│   │   │   └── YangGeneratorModal.jsx    # YANG 生成器面板
 │   │   ├── pages/
 │   │   │   ├── MessagePage.jsx
 │   │   │   ├── NotificationPage.jsx
 │   │   │   └── ConfigPage.jsx
+│   │   ├── utils/
+│   │   │   └── yangApi.js                # YANG 插件 API 封装
 │   │   └── App.jsx
 │   └── package.json
 ├── scripts/                              # Windows 启动 / 打包脚本 + 跨平台 start.js
@@ -283,6 +349,15 @@ netconfSub/
 - `POST /api/notifications/unsubscribe` - 取消订阅
 - `GET /api/notifications/history` - 获取通知历史
 - `DELETE /api/notifications/history` - 清理通知历史
+
+### YANG 插件（可选，需安装 yang-xml-gen）
+- `GET /api/yanggen/status` - 插件状态（不启动 worker）
+- `GET /api/yanggen/modules` - 列出可用 YANG 模块
+- `GET /api/yanggen/roots?module=` - 列出模块的根节点
+- `POST /api/yanggen/template` - 生成数据模板骨架
+- `POST /api/yanggen/build` - 根据数据生成 NETCONF XML
+- `POST /api/yanggen/parse` - 解析 XML 回 JSON（reply/fragment 两种模式）
+- `POST /api/yanggen/validate` - YANG 类型约束校验
 
 ### 系统
 - `GET /health` - 健康检查

@@ -20,6 +20,8 @@ const BACKEND_DIR = path.join(ROOT, 'backend');
 const FRONTEND_DIR = path.join(ROOT, 'frontend');
 const FRONTEND_DIST = path.join(FRONTEND_DIR, 'dist');
 const BACKEND_DIST = path.join(BACKEND_DIR, 'dist');
+// 同仓的 yang-xml-gen 项目：默认 models 目录与 Python worker 来源
+const YANGGEN_DIR = path.join(ROOT, '..', 'yang-xml-gen');
 
 const PORT = process.env.PORT || 3001;
 
@@ -106,6 +108,29 @@ function syncFrontendToBackend() {
   log(`✓ 已同步 ${FRONTEND_DIST} -> ${BACKEND_DIST}`);
 }
 
+// 探测 YANG 插件是否可用（可选功能，缺失不阻断启动）
+// 仅打印状态行，让用户知道插件是否会被启用；真正的可用性由后端 /api/yanggen/status 判断。
+function probeYangPlugin() {
+  if (process.env.YANG_GEN_ENABLED === 'false') {
+    log('○ YANG 插件已通过 YANG_GEN_ENABLED=false 显式禁用');
+    return;
+  }
+  const pyproject = path.join(YANGGEN_DIR, 'pyproject.toml');
+  const modelsDir = process.env.YANG_GEN_MODELS_DIR || path.join(YANGGEN_DIR, 'models');
+  if (!fs.existsSync(YANGGEN_DIR) || !fs.existsSync(pyproject)) {
+    log('○ YANG 插件未启用：未找到 ../yang-xml-gen（调用 /api/yanggen/* 时会返回 503）');
+    log('  如需启用：cd ../yang-xml-gen && pip install -e .');
+    return;
+  }
+  if (!fs.existsSync(modelsDir)) {
+    log(`○ YANG 插件未启用：models 目录不存在（${modelsDir}）`);
+    log('  可设置 YANG_GEN_MODELS_DIR 指向正确的 models 目录');
+    return;
+  }
+  log(`✓ YANG 插件已启用（models: ${modelsDir}）`);
+  log('  首次调用 /api/yanggen/* 时会启动 Python worker，请确保已 pip install -e ../yang-xml-gen');
+}
+
 function startBackend() {
   step(4, '启动服务');
   log(`应用地址: http://localhost:${PORT}`);
@@ -133,6 +158,7 @@ function main() {
     ensureDeps();
     buildFrontend();
     syncFrontendToBackend();
+    probeYangPlugin();
     startBackend();
   } catch (e) {
     console.error(`\n[start] 启动失败: ${e.message}`);

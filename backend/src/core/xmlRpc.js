@@ -20,6 +20,80 @@ const PARSER_OPTIONS = {
 
 const parser = new xml2js.Parser(PARSER_OPTIONS);
 
+// NETCONF base namespace (RFC 6241/6242). yang-xml-gen and many devices emit
+// <nc:rpc xmlns:nc="..."> with this prefix; the library's sendRequest expects
+// an unprefixed operation object (it adds xmlns itself). So we detect this
+// prefix on the root and strip it from the whole tree before returning.
+const NETCONF_BASE_NS = 'urn:ietf:params:netconf:base:1.0';
+
+/**
+ * 找到根元素上的 NETCONF base namespace 前缀（如有）。
+ * xml2js 把 <nc:rpc xmlns:nc="urn:ietf:params:netconf:base:1.0"> 解析成
+ * { "nc:rpc": { "$": { "xmlns:nc": "urn:ietf:params:netconf:base:1.0" } } }。
+ * 本函数从根对象的 $ 属性里查 xmlns:xxx = NETCONF_BASE_NS，返回 "nc"；
+ * 无前缀（xmlns 默认命名空间或无声明）时返回空串。
+ * @param {object} rootObj 根元素对应的对象（parsed["nc:rpc"] 或 parsed.rpc）
+ * @returns {string} 前缀（不含冒号），无则空串
+ */
+function detectNetconfPrefix(rootObj) {
+  const attrs = rootObj && rootObj.$;
+  if (!attrs || typeof attrs !== 'object') return '';
+  for (const key of Object.keys(attrs)) {
+    // xmlns:nc="urn:ietf:params:netconf:base:1.0"
+    const m = /^xmlns:(.+)$/.exec(key);
+    if (m && attrs[key] === NETCONF_BASE_NS) {
+      return m[1];
+    }
+  }
+  return '';
+}
+
+/**
+ * 递归去掉对象里所有带 `prefix:` 前缀的键，以及 $ 里对应的 xmlns:prefix 声明。
+ * 例如 prefix="nc" 时：
+ *   { "nc:get-config": { "$": { "xmlns:nc": "..." }, "nc:target": {...} } }
+ *   → { "get-config": { "$": {}, "target": {...} } }
+ * 原地修改并返回同一对象。非对象（字符串/数组叶子）原样返回。
+ * @param {*} node xml2js 解析出的节点
+ * @param {string} prefix 要去掉的命名空间前缀
+ * @returns {*} 处理后的节点
+ */
+function stripPrefix(node, prefix) {
+  if (!prefix || !node || typeof node !== 'object') return node;
+
+  // 数组：逐项处理（explicitArray:false 下通常不出现，但稳妥起见处理）
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) node[i] = stripPrefix(node[i], prefix);
+    return node;
+  }
+
+  const pfx = prefix + ':';
+  const renamed = {};
+  for (const key of Object.keys(node)) {
+    if (key === '$') {
+      // 处理属性：去掉 xmlns:prefix 声明，去掉带前缀的属性名
+      const newAttrs = {};
+      for (const ak of Object.keys(node.$)) {
+        if (ak === 'xmlns:' + prefix) continue; // 丢弃命名空间声明
+        if (ak.startsWith(pfx)) {
+          newAttrs[ak.slice(pfx.length)] = node.$[ak];
+        } else {
+          newAttrs[ak] = node.$[ak];
+        }
+      }
+      renamed.$ = newAttrs;
+    } else if (key.startsWith(pfx)) {
+      renamed[key.slice(pfx.length)] = stripPrefix(node[key], prefix);
+    } else {
+      renamed[key] = stripPrefix(node[key], prefix);
+    }
+  }
+  // 清空原对象再回填，保持引用稳定
+  for (const k of Object.keys(node)) delete node[k];
+  Object.assign(node, renamed);
+  return node;
+}
+
 // create-subscription 属于通知 namespace，不属于 base netconf namespace。
 // 库的 sendRequest 会给 <rpc> 加 xmlns=base:1.0，但不会给内层操作加 namespace。
 // 库自己的 subscription() 方法会显式给 create-subscription 加这个 xmlns；
@@ -59,9 +133,32 @@ async function rpcXmlToRequest(xmlString) {
     throw new Error('XML did not parse to an object');
   }
 
-  const rpc = parsed.rpc;
+  // 根元素可以是 <rpc> 或带 NETCONF base 前缀的 <nc:rpc>（yang-xml-gen 等
+  // 生成器常用 nc 前缀）。先按字面 "rpc" 取；取不到再找任何 "xxx:rpc" 形式
+  // 且其 $ 里声明了 NETCONF base namespace 的键。
+  let rpc = parsed.rpc;
+  let prefix = '';
+  if (!rpc || typeof rpc !== 'object') {
+    const rootKey = Object.keys(parsed).find((k) => {
+      if (k === 'rpc') return false;
+      const m = /^(.+):rpc$/.exec(k);
+      if (!m) return false;
+      const obj = parsed[k];
+      return obj && typeof obj === 'object' && detectNetconfPrefix(obj) === m[1];
+    });
+    if (rootKey) {
+      prefix = /^(.+):rpc$/.exec(rootKey)[1];
+      rpc = parsed[rootKey];
+    }
+  }
   if (!rpc || typeof rpc !== 'object') {
     throw new Error("Root element must be <rpc>, got: " + Object.keys(parsed).join(', '));
+  }
+
+  // 若根带了 nc: 前缀，递归去掉整棵树的前缀，让库的 sendRequest 拿到无前缀的
+  // 操作对象（库自己会补 xmlns）。
+  if (prefix) {
+    rpc = stripPrefix(rpc, prefix);
   }
 
   // rpc 下应只有一个操作元素（get-config / get / edit-config / create-subscription / 自定义）

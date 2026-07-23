@@ -71,7 +71,10 @@ const io = new Server(server, {
 const connectionRoutes = require('./src/routes/connection');
 const messageRoutes = require('./src/routes/message');
 const notificationRoutes = require('./src/routes/notification');
+const yanggenRoutes = require('./src/routes/yanggen');
 const connectionManager = require('./src/core/ConnectionManager');
+// YANG-XML-Gen 插件 worker 管理器（懒启动，shutdown 时调 stop()）
+const yanggenClient = require('./src/plugins/yanggen/Client');
 
 // 注入心跳事件推送器：checkHeartbeat 每次记录心跳后会调用它，
 // 把结果实时推给所有前端（前端 HeartbeatHistoryModal 监听 heartbeatUpdate）。
@@ -84,6 +87,7 @@ connectionManager.setHeartbeatEmitter((payload) => {
 app.use('/api/connections', connectionRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/yanggen', yanggenRoutes);
 
 // 静态文件服务（用于生产环境提供前端）
 if (fs.existsSync(staticPath)) {
@@ -168,6 +172,8 @@ async function gracefulShutdown(signal) {
     server.close(() => { /* ignore */ });
     // 关闭所有 netconf 连接并落盘设备配置
     await connectionManager.shutdown();
+    // 关闭 YANG 插件 worker 子进程（发 shutdown，超时强杀）
+    await yanggenClient.stop();
   } catch (e) {
     console.error('Error during graceful shutdown:', e.message);
   } finally {
