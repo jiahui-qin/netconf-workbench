@@ -17,7 +17,7 @@
     "package:linux": "npm run build && cd backend && npm run pkg:linux",
     "package:mac": "npm run build && cd backend && npm run pkg:mac",
     "package:all": "npm run build && cd backend && npm run pkg",
-    "docker:build": "docker build -t netconf-tool .",
+    "docker:build": "docker build -f Dockerfile -t netconf-tool ..",
     "docker:run": "docker run -p 3001:3001 netconf-tool",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down"

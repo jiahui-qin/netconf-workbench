@@ -2,7 +2,9 @@ version: '3.8'
 
 services:
   netconf-tool:
-    build: .
+    build:
+      context: ..
+      dockerfile: netconfSub/Dockerfile
     container_name: netconf-tool
     ports:
       - "3001:3001"

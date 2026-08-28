@@ -83,6 +83,12 @@ connectionManager.setHeartbeatEmitter((payload) => {
   io.emit('heartbeatUpdate', payload);
 });
 
+// 注入模型导入进度推送器：fetchSchemasFromDevice 在列清单/拉取每个 schema/
+// 写盘时调用它，前端导入面板实时展示进度（监听 schemaImportProgress）。
+connectionManager.setImportProgressEmitter((payload) => {
+  io.emit('schemaImportProgress', payload);
+});
+
 // 使用路由
 app.use('/api/connections', connectionRoutes);
 app.use('/api/messages', messageRoutes);
@@ -188,8 +194,19 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 if (process.platform === 'win32') {
   process.on('SIGBREAK', () => gracefulShutdown('SIGBREAK'));
 }
-// uncaughtException 时也尝试清理，避免留下半开连接
+// uncaughtException 时区分处理：
+//   - ssh2 在关闭连接/通道时可能抛 ECONNABORTED / ECONNRESET / EPIPE 这类瞬态
+//     网络错误（写到已关闭的 socket）。这些不是真正的进程级故障，杀掉整个服务
+//     会让所有用户的连接一起断。这里只记日志，不让服务退出。
+//   - 其他异常仍走优雅关闭，避免留下半开连接。
+const TRANSIENT_ERR_CODES = new Set(['ECONNABORTED', 'ECONNRESET', 'EPIPE', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTCONN']);
 process.on('uncaughtException', (err) => {
+  const code = err && err.code;
+  if (code && TRANSIENT_ERR_CODES.has(code)) {
+    // 瞬态网络错误：通常来自正在关闭的 SSH/netconf 会话，不是进程级故障
+    console.error(`Transient network error (ignored, server stays up) [${code}]:`, err.message);
+    return;
+  }
   console.error('Uncaught exception:', err);
   gracefulShutdown('uncaughtException');
 });
@@ -199,4 +216,19 @@ const PORT = process.env.PORT || 3001;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Open http://localhost:${PORT} to access the app`);
+
+  // YANG 插件 worker 预热：fire-and-forget，在服务起来后提前 spawn worker
+  // 并加载模型，消除用户首次打开 YANG 生成器面板时的「插件未就绪」闪烁与
+  // 首次查询延迟。失败只记日志（Python 未装等），保留懒启动的 503 兜底。
+  if (process.env.YANG_GEN_ENABLED !== 'false') {
+    yanggenClient.warmup().catch((e) => {
+      console.error('[yanggen] warmup error:', e.message);
+    });
+  }
+
+  // 设备 YANG 模型缓存的 7 天 TTL 清理：每小时扫描 models/devices/ 各子目录，
+  // 删除断开连接超过 7 天的目录（依据各目录 meta.json 的 lastDisconnectedAt）。
+  // 定时器已 unref，不阻止进程退出；gracefulShutdown 经 connectionManager.shutdown()
+  // 显式停止它。
+  connectionManager.startStaleModelCleanup();
 });

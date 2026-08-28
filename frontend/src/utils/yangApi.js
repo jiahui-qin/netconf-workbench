@@ -114,6 +114,33 @@ export function inferParseMode(xml) {
   return /<rpc-reply[\s>]/i.test(xml || '') ? 'reply' : 'fragment';
 }
 
+// 从设备拉取缺失的 YANG 模型（<get-schema>，RFC 6022）。
+// 传当前选中的 connectionId；后端会向该设备发 <get> netconf-state/schemas
+// 列清单、逐个 <get-schema> 拉取落盘，最后重载 worker。
+// 实时进度经 socket.io 的 'schemaImportProgress' 事件推送（见组件侧监听），
+// 这里只返回最终汇总 { fetched, skipped, total, failed, reloaded, message }。
+export async function importFromDevice(connectionId) {
+  try {
+    const res = await axios.post(`${BASE}/import-from-device`, { connectionId });
+    return res.data;
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
+// 用临时凭据拉取 YANG 模型（不要求设备已登记或已连接）。
+// 供设备管理「新建 / 编辑」表单的导入按钮：用表单里的凭据建一次性连接，
+// 拉完即关。progressKey 由前端生成（唯一），后端把它作为进度事件的
+// connectionId 字段，前端 socket 按 key 过滤，多个并发导入互不串扰。
+export async function importWithConfig(config, progressKey) {
+  try {
+    const res = await axios.post(`${BASE}/import-with-config`, { config, progressKey });
+    return res.data;
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
 export default {
   getStatus,
   getModules,
@@ -122,5 +149,7 @@ export default {
   buildXml,
   parseXml,
   validate,
-  inferParseMode
+  inferParseMode,
+  importFromDevice,
+  importWithConfig
 };

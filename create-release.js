@@ -51,6 +51,23 @@ fs.copyFileSync(runPackageScript, path.join(pkgPath, 'run-package.bat'));
 console.log('[完成] 启动脚本已复制');
 console.log();
 
+// 复制 YANG 模型目录
+// YANG 插件 worker 读取这些 .yang 文件，get-schema 导入也会向此目录写入新模型，
+// 故必须以可写形式放在 exe 旁（不能打进 pkg 只读快照）。
+// resolveModelsDir 在 pkg 环境下查找 <exe-dir>/yang-xml-gen/models。
+console.log('[步骤 2.5/6] 复制 YANG 模型目录...');
+const modelsSrc = path.join(WORKSPACE_DIR, '..', 'yang-xml-gen', 'models');
+const modelsDest = path.join(pkgPath, 'yang-xml-gen', 'models');
+if (fs.existsSync(modelsSrc)) {
+    fs.mkdirSync(modelsDest, { recursive: true });
+    copyDirectory(modelsSrc, modelsDest);
+    const modelCount = fs.readdirSync(modelsDest).filter(f => f.endsWith('.yang')).length;
+    console.log(`[完成] YANG 模型已复制（${modelCount} 个 .yang 文件）`);
+} else {
+    console.log('[警告] 未找到 yang-xml-gen/models 目录，YANG 插件在发布包中将不可用');
+}
+console.log();
+
 // 复制文档
 console.log('[步骤 3/6] 复制文档...');
 fs.copyFileSync(path.join(WORKSPACE_DIR, 'README.md'), path.join(pkgPath, 'README.md'));
@@ -125,6 +142,7 @@ console.log('发布包名:', PACKAGE_NAME);
 console.log();
 console.log('发布包内容:');
 console.log('  - dist/ (前端资源)');
+console.log('  - yang-xml-gen/models/ (YANG 模型，YANG 插件用)');
 console.log('  - tools/ (打包工具脚本)');
 console.log('  - run-package.bat');
 console.log('  - 快速开始.bat');

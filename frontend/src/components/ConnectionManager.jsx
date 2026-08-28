@@ -1,10 +1,100 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import io from 'socket.io-client';
+import {
+  Plus, Trash2, Server, Globe, Hash, User, Lock, Tag,
+  CheckCircle2, XCircle, Plug, ListChecks, Loader2, MinusCircle,
+  Pencil, CloudDownload, AlertTriangle, X,
+} from 'lucide-react';
+import Modal from './Modal';
+import Button from './Button';
+import { cn } from '../utils/cn';
+import { useI18n } from '../context/I18nContext';
+import * as yangApi from '../utils/yangApi';
 
 // 根据环境确定API地址
 const API_URL = import.meta.env.VITE_API_URL || '';
 
+// 带前导图标的输入框。
+// 必须定义在组件函数外（模块级），否则每次渲染都产生新的函数引用，
+// React 会把它当作不同的组件类型卸载并重建 <input> DOM 节点——
+// 表现为每输入一个字符输入框就失焦。
+const Field = ({ icon: Icon, ...props }) => (
+  <div className="relative">
+    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
+      <Icon className="h-[1.1em] w-[1.1em]" strokeWidth={2.2} />
+    </div>
+    <input
+      {...props}
+      className={cn('input pl-10', props.className)}
+    />
+  </div>
+);
+
+// 共享的导入进度面板：只在有导入活动（进行中 / 已有日志）时显示。
+// 同样定义在模块级：状态由父组件通过 props 传入，避免内联定义导致的失焦/
+// 重建问题（虽不直接持有 input，但内联组件每次渲染都会被卸载重建其子树，
+// 影响其中可能的焦点状态与性能）。
+const ImportProgressPanel = ({
+  t, importing, importPhase, importMsg, importCurrent, importTotal, importLog,
+}) => {
+  if (!importing && !importPhase && importLog.length === 0) return null;
+  return (
+    <div className="rounded-xl border border-line/70 bg-elevated/40 overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line-soft/70">
+        {importing ? (
+          <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
+        ) : importPhase === 'done' ? (
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+        ) : importPhase === 'error' ? (
+          <AlertTriangle className="h-4 w-4 text-red-400" />
+        ) : (
+          <CloudDownload className="h-4 w-4 text-emerald-400" />
+        )}
+        <span className="text-sm font-medium text-text">{t('connection.importHeader')}</span>
+        {importTotal > 0 && (
+          <span className="text-xs text-text-muted ml-auto">
+            {importing ? t('connection.importProgress', { cur: importCurrent, total: importTotal }) : t('connection.importTotal', { total: importTotal })}
+          </span>
+        )}
+      </div>
+      {/* 进度条 */}
+      {importTotal > 0 && (
+        <div className="h-1 bg-line-soft/40">
+          <div
+            className={cn(
+              'h-full transition-all duration-300',
+              importPhase === 'error' ? 'bg-red-500' : 'bg-emerald-500'
+            )}
+            style={{ width: `${importTotal > 0 ? Math.round((importCurrent / importTotal) * 100) : 0}%` }}
+          />
+        </div>
+      )}
+      {/* 当前状态文案 */}
+      {importMsg && (
+        <div className="px-4 py-2 text-xs text-text-soft break-all">{importMsg}</div>
+      )}
+      {/* 明细日志（最多展示最近若干条，失败项标红） */}
+      {importLog.length > 0 && (
+        <div className="max-h-32 overflow-y-auto px-4 py-2 border-t border-line-soft/50 space-y-1">
+          {importLog.slice(-30).map((entry, i) => (
+            <div key={i} className="text-xs flex gap-2 items-start">
+              <span className="text-text-muted shrink-0 tabular-nums">
+                {new Date(entry.ts).toLocaleTimeString()}
+              </span>
+              <span className={entry.error ? 'text-red-400' : entry.saved ? 'text-emerald-400' : 'text-text-soft'}>
+                {entry.message}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ConnectionManager = ({ onClose }) => {
+  const { t } = useI18n();
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -19,8 +109,89 @@ const ConnectionManager = ({ onClose }) => {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
 
+  // 编辑设备状态：editingDevice 为待编辑设备对象（null 表示未进入编辑）。
+  // editForm 含 id/host/port/username/password，其中 id 即「改名」字段。
+  const [editingDevice, setEditingDevice] = useState(null);
+  const [editForm, setEditForm] = useState({ id: '', host: '', port: '830', username: '', password: '' });
+  const [editTesting, setEditTesting] = useState(false);
+  const [editTestResult, setEditTestResult] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
+
+  // 从设备导入 YANG 模型（<get-schema>）的进度状态。
+  // 进度按 progressKey/connectionId 过滤，每个导入目标一个 key：
+  //   - 新建表单：`new-${ts}`（每次点导入生成）
+  //   - 编辑表单：`edit-${id}-${ts}`
+  //   - 已连接设备列表项：设备 id（直接复用）
+  // importKey 标记当前正在追踪进度的目标，socket 监听只渲染匹配它的进度。
+  const [importKey, setImportKey] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importPhase, setImportPhase] = useState('');
+  const [importMsg, setImportMsg] = useState('');
+  const [importCurrent, setImportCurrent] = useState(0);
+  const [importTotal, setImportTotal] = useState(0);
+  const [importLog, setImportLog] = useState([]);
+  const socketRef = useRef(null);
+
   useEffect(() => {
     fetchDevices();
+  }, []);
+
+  // 监听后端 schemaImportProgress 事件，实时展示从设备拉模型的进度。
+  // 复刻 YangGeneratorModal 的 socket 模式：useRef 持有连接，按 importKey 过滤，
+  // 卸载时 disconnect。socket 在组件 mount 时建立（导入可能在任意时刻发起）。
+  // 依赖 importKey：key 变化时重挂监听，使新导入目标的进度从头渲染。
+  useEffect(() => {
+    const sock = io();
+    socketRef.current = sock;
+    sock.on('schemaImportProgress', (payload) => {
+      if (!payload || !importKey || payload.connectionId !== importKey) return;
+      setImportPhase(payload.phase || '');
+      if (typeof payload.message === 'string') setImportMsg(payload.message);
+      if (typeof payload.current === 'number') setImportCurrent(payload.current);
+      if (typeof payload.total === 'number') setImportTotal(payload.total);
+      setImportLog((prev) => {
+        const next = [...prev, {
+          phase: payload.phase,
+          identifier: payload.identifier,
+          version: payload.version,
+          current: payload.current,
+          total: payload.total,
+          message: payload.message,
+          saved: payload.saved,
+          error: payload.error,
+          ts: Date.now(),
+        }];
+        return next.length > 200 ? next.slice(-200) : next;
+      });
+      if (payload.phase === 'done' || payload.phase === 'error') {
+        setImporting(false);
+      }
+    });
+    return () => {
+      sock.disconnect();
+      socketRef.current = null;
+    };
+  }, [importKey]);
+
+  // 重置导入进度面板状态（开始一次新导入前调用）
+  const resetImportProgress = useCallback((key) => {
+    setImportKey(key);
+    setImportPhase('list');
+    setImportMsg(t('connection.importStarting'));
+    setImportCurrent(0);
+    setImportTotal(0);
+    setImportLog([]);
+  }, [t]);
+
+  // 清空导入进度面板（关闭表单 / 切换目标时）
+  const clearImportProgress = useCallback(() => {
+    setImportKey(null);
+    setImportPhase('');
+    setImportMsg('');
+    setImportCurrent(0);
+    setImportTotal(0);
+    setImportLog([]);
+    setImporting(false);
   }, []);
 
   const fetchDevices = async () => {
@@ -44,10 +215,10 @@ const ConnectionManager = ({ onClose }) => {
 
   const handleTestConnection = async () => {
     if (!newDevice.host || !newDevice.port || !newDevice.username || !newDevice.password) {
-      alert('Please fill in all connection details');
+      alert(t('connection.fillAll'));
       return;
     }
-    
+
     try {
       setTesting(true);
       setTestResult(null);
@@ -62,14 +233,41 @@ const ConnectionManager = ({ onClose }) => {
       setTestResult({ success: true, message: response.data.message });
     } catch (error) {
       console.error('Test connection failed:', error);
-      setTestResult({ 
-        success: false, 
-        message: error.response?.data?.message || error.message 
+      setTestResult({
+        success: false,
+        message: error.response?.data?.message || error.message
       });
     } finally {
       setTesting(false);
     }
   };
+
+  // 从新建表单的凭据导入 YANG 模型（临时连接，拉完即关）。
+  const handleImportNew = useCallback(async () => {
+    if (!newDevice.host || !newDevice.username || !newDevice.password) {
+      alert(t('connection.fillHostUser'));
+      return;
+    }
+    if (importing) return;
+    const key = `new-${Date.now()}`;
+    resetImportProgress(key);
+    setImporting(true);
+    try {
+      await yangApi.importWithConfig(
+        {
+          host: newDevice.host,
+          port: newDevice.port,
+          username: newDevice.username,
+          password: newDevice.password,
+        },
+        key
+      );
+    } catch (e) {
+      setImportPhase('error');
+      setImportMsg(t('connection.importFail') + e.message);
+      setImporting(false);
+    }
+  }, [newDevice, importing, resetImportProgress, t]);
 
   const handleAddDevice = async (e) => {
     e.preventDefault();
@@ -95,25 +293,166 @@ const ConnectionManager = ({ onClose }) => {
         password: ''
       });
       setTestResult(null);
+      clearImportProgress();
       // 直接刷新设备列表，不需要延迟
       console.log('Refreshing devices...');
       await fetchDevices();
     } catch (error) {
       console.error('Error adding device:', error);
-      alert('Failed to add device: ' + (error.response?.data?.error || error.message));
+      alert(t('connection.addFail') + (error.response?.data?.error || error.message));
     } finally {
       setAdding(false);
     }
   };
 
+  // ---- 编辑设备 ----
+
+  // 进入编辑模式：把设备填入 editForm，清掉编辑相关的测试/导入结果。
+  const openEdit = useCallback((device) => {
+    setEditingDevice(device);
+    setEditForm({
+      id: device.id,
+      host: device.config.host,
+      port: device.config.port,
+      username: device.config.username,
+      password: '', // 出于安全不回显旧密码，用户可留空表示不改
+    });
+    setEditTestResult(null);
+    clearImportProgress();
+  }, [clearImportProgress]);
+
+  const cancelEdit = useCallback(() => {
+    setEditingDevice(null);
+    setEditTestResult(null);
+    clearImportProgress();
+  }, [clearImportProgress]);
+
+  // 编辑表单的测试连接：用当前 editForm 的凭据测一次。
+  const handleTestEdit = useCallback(async () => {
+    if (!editForm.host || !editForm.username) {
+      alert(t('connection.fillHostUserEdit'));
+      return;
+    }
+    if (!editForm.password) {
+      // 测试连接需要密码；留空则提示用户先填
+      alert(t('connection.fillPwdTest'));
+      return;
+    }
+    try {
+      setEditTesting(true);
+      setEditTestResult(null);
+      const response = await axios.post(`${API_URL}/api/connections/test`, {
+        config: {
+          host: editForm.host,
+          port: editForm.port,
+          username: editForm.username,
+          password: editForm.password
+        }
+      });
+      setEditTestResult({ success: true, message: response.data.message });
+    } catch (error) {
+      setEditTestResult({
+        success: false,
+        message: error.response?.data?.message || error.message
+      });
+    } finally {
+      setEditTesting(false);
+    }
+  }, [editForm, t]);
+
+  // 保存编辑。PUT /api/connections/:id，body 含 config 与可选 newId（改名）。
+  // 密码留空表示不改：后端 updateDevice 会保留旧密码。
+  const handleSaveEdit = useCallback(async () => {
+    if (!editingDevice) return;
+    if (!editForm.host || !editForm.username) {
+      alert(t('connection.fillHostUserEdit'));
+      return;
+    }
+    try {
+      setEditSaving(true);
+      const body = {
+        config: {
+          host: editForm.host,
+          port: editForm.port,
+          username: editForm.username,
+        },
+      };
+      if (editForm.password) body.config.password = editForm.password;
+      // 改名：id 字段变了才传 newId
+      if (editForm.id && editForm.id !== editingDevice.id) {
+        body.newId = editForm.id;
+      }
+      await axios.put(`${API_URL}/api/connections/${editingDevice.id}`, body);
+      setEditingDevice(null);
+      setEditTestResult(null);
+      clearImportProgress();
+      await fetchDevices();
+    } catch (error) {
+      alert(t('connection.updateFail') + (error.response?.data?.error || error.message));
+    } finally {
+      setEditSaving(false);
+    }
+  }, [editingDevice, editForm, clearImportProgress, t]);
+
+  // 从编辑表单的凭据导入 YANG 模型（临时连接，拉完即关）。
+  // 优先用 editForm 里改后的凭据，让用户「填好新凭据 → 先导入 → 再保存」。
+  const handleImportEdit = useCallback(async () => {
+    if (!editForm.host || !editForm.username) {
+      alert(t('connection.fillHostUser'));
+      return;
+    }
+    if (!editForm.password) {
+      alert(t('connection.fillPwdImport'));
+      return;
+    }
+    if (importing) return;
+    const key = `edit-${editingDevice?.id || 'x'}-${Date.now()}`;
+    resetImportProgress(key);
+    setImporting(true);
+    try {
+      await yangApi.importWithConfig(
+        {
+          host: editForm.host,
+          port: editForm.port,
+          username: editForm.username,
+          password: editForm.password,
+        },
+        key
+      );
+    } catch (e) {
+      setImportPhase('error');
+      setImportMsg(t('connection.importFail') + e.message);
+      setImporting(false);
+    }
+  }, [editForm, editingDevice, importing, resetImportProgress, t]);
+
+  // 已连接设备的导入：用现有 connectionId，复用后端 fetchSchemasFromDevice。
+  const handleImportConnected = useCallback(async (device) => {
+    if (importing) return;
+    const key = device.id;
+    resetImportProgress(key);
+    setImporting(true);
+    try {
+      await yangApi.importFromDevice(device.id);
+    } catch (e) {
+      setImportPhase('error');
+      setImportMsg(t('connection.importFail') + e.message);
+      setImporting(false);
+    }
+  }, [importing, resetImportProgress, t]);
+
   const handleDeleteDevice = async (id) => {
-    if (window.confirm('Are you sure you want to delete this device?')) {
+    if (window.confirm(t('connection.confirmDelete'))) {
       try {
         await axios.delete(`${API_URL}/api/connections/${id}`);
+        // 若正在编辑被删的设备，退出编辑
+        if (editingDevice && editingDevice.id === id) {
+          cancelEdit();
+        }
         fetchDevices();
       } catch (error) {
         console.error('Error deleting device:', error);
-        alert('Failed to delete device: ' + (error.response?.data?.error || error.message));
+        alert(t('connection.deleteFail') + (error.response?.data?.error || error.message));
       }
     }
   };
@@ -130,258 +469,386 @@ const ConnectionManager = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-surface to-app rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden border border-line">
-        {/* 头部 */}
-        <div className="bg-surface px-6 py-4 border-b border-line flex justify-between items-center">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-text">Manage Devices</h2>
-              <p className="text-sm text-text-muted">Add and manage your netconf devices</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-hover text-text-muted hover:text-text transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+    <Modal
+      onClose={onClose}
+      size="lg"
+      headerIcon={Server}
+      headerAccent="bg-gradient-to-br from-blue-500 to-indigo-600"
+      header={
+        <div>
+          <h2 className="text-xl font-bold text-text">{t('connection.title')}</h2>
+          <p className="text-sm text-text-muted">{t('connection.sub')}</p>
         </div>
+      }
+    >
+      {/* 添加设备按钮 */}
+      <div className="mb-6">
+        <Button
+          variant={showAddForm ? 'secondary' : 'primary'}
+          size="lg"
+          icon={showAddForm ? MinusCircle : Plus}
+          onClick={() => { setShowAddForm(!showAddForm); if (showAddForm) clearImportProgress(); }}
+        >
+          {showAddForm ? t('connection.cancelAdding') : t('connection.addNew')}
+        </Button>
+      </div>
 
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-100px)]">
-          {/* 添加设备按钮 */}
-          <div className="mb-6">
-            <button
-              onClick={() => setShowAddForm(!showAddForm)}
-              className={`w-full sm:w-auto px-5 py-3 rounded-xl font-medium flex items-center justify-center space-x-2 transition-all ${
-                showAddForm
-                  ? 'bg-elevated hover:bg-hover text-text-soft'
-                  : 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl'
-              }`}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              <span>{showAddForm ? 'Cancel Adding' : 'Add New Device'}</span>
-            </button>
-          </div>
-
-          {/* 添加设备表单 */}
-          {showAddForm && (
-            <div className="mb-8 bg-elevated/50 rounded-2xl p-6 border border-line-soft">
-              <h3 className="text-lg font-semibold text-text mb-4">Add Device Configuration</h3>
-              <form onSubmit={handleAddDevice} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-text-soft mb-2">Device Name (ID)</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1 1 0 013 10V4a1 1 0 011-1z" />
-                        </svg>
-                      </div>
-                      <input
-                        type="text"
-                        value={newDevice.id}
-                        onChange={(e) => setNewDevice({ ...newDevice, id: e.target.value })}
-                        placeholder="e.g., router-main"
-                        required
-                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-soft mb-2">Host Address</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9 3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                        </svg>
-                      </div>
-                      <input
-                        type="text"
-                        value={newDevice.host}
-                        onChange={(e) => setNewDevice({ ...newDevice, host: e.target.value })}
-                        placeholder="192.168.1.1"
-                        required
-                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-soft mb-2">Port</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                      </div>
-                      <input
-                        type="number"
-                        value={newDevice.port}
-                        onChange={(e) => setNewDevice({ ...newDevice, port: e.target.value })}
-                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-soft mb-2">Username</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0a4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                        </svg>
-                      </div>
-                      <input
-                        type="text"
-                        value={newDevice.username}
-                        onChange={(e) => setNewDevice({ ...newDevice, username: e.target.value })}
-                        placeholder="admin"
-                        required
-                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-text-soft mb-2">Password</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </div>
-                      <input
-                        type="password"
-                        value={newDevice.password}
-                        onChange={(e) => setNewDevice({ ...newDevice, password: e.target.value })}
-                        placeholder="••••••••"
-                        required
-                        className="w-full pl-10 pr-4 py-3 bg-app border border-line-soft rounded-xl text-text placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="pt-4 flex flex-col sm:flex-row gap-3">
-                  <button
-                    type="button"
-                    onClick={handleTestConnection}
-                    disabled={testing}
-                    className="flex-1 sm:flex-none px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                  >
-                    {testing && (
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    )}
-                    <span>{testing ? 'Testing...' : 'Test Connection'}</span>
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={adding}
-                    className="flex-1 sm:flex-none px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                  >
-                    {adding && (
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    )}
-                    <span>{adding ? 'Adding...' : 'Add Device'}</span>
-                  </button>
-                </div>
-                {testResult && (
-                  <div className={`mt-4 p-4 rounded-xl ${
-                    testResult.success
-                      ? 'bg-green-500/20 border border-green-500/50 text-green-300'
-                      : 'bg-red-500/20 border border-red-500/50 text-red-300'
-                  }`}>
-                    <div className="flex items-center space-x-2">
-                      {testResult.success ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                          <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 00-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clipRule="evenodd" />
-                        </svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                          <path fillRule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm-1.72 6.97a.75.75 0 10-1.06 1.06L10.94 12l-1.72 1.72a.75.75 0 101.06 1.06L12 13.06l1.72 1.72a.75.75 0 101.06-1.06L13.06 12l1.72-1.72a.75.75 0 10-1.06-1.06L12 10.94l-1.72-1.72z" clipRule="evenodd" />
-                        </svg>
-                      )}
-                      <span className="font-medium">{testResult.message}</span>
-                    </div>
-                  </div>
-                )}
-              </form>
+      {/* 添加设备表单 */}
+      {showAddForm && (
+        <div className="mb-8 bg-elevated/40 rounded-2xl p-6 border border-line-soft/70">
+          <h3 className="text-lg font-semibold text-text mb-4">{t('connection.addConfig')}</h3>
+          <form onSubmit={handleAddDevice} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.deviceId')}</label>
+                <Field
+                  icon={Tag}
+                  type="text"
+                  value={newDevice.id}
+                  onChange={(e) => setNewDevice({ ...newDevice, id: e.target.value })}
+                  placeholder={t('connection.placeholderId')}
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.host')}</label>
+                <Field
+                  icon={Globe}
+                  type="text"
+                  value={newDevice.host}
+                  onChange={(e) => setNewDevice({ ...newDevice, host: e.target.value })}
+                  placeholder={t('connection.placeholderHost')}
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.port')}</label>
+                <Field
+                  icon={Hash}
+                  type="number"
+                  value={newDevice.port}
+                  onChange={(e) => setNewDevice({ ...newDevice, port: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.username')}</label>
+                <Field
+                  icon={User}
+                  type="text"
+                  value={newDevice.username}
+                  onChange={(e) => setNewDevice({ ...newDevice, username: e.target.value })}
+                  placeholder={t('connection.placeholderUser')}
+                  required
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.password')}</label>
+                <Field
+                  icon={Lock}
+                  type="password"
+                  value={newDevice.password}
+                  onChange={(e) => setNewDevice({ ...newDevice, password: e.target.value })}
+                  placeholder="••••••••"
+                  required
+                />
+              </div>
             </div>
-          )}
+            <div className="pt-4 flex flex-col sm:flex-row gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                icon={Plug}
+                loading={testing}
+                onClick={handleTestConnection}
+                disabled={testing}
+                className="sm:flex-none"
+              >
+                {testing ? t('connection.testing') : t('connection.testConnection')}
+              </Button>
+              <Button
+                type="submit"
+                variant="success"
+                size="lg"
+                icon={Plus}
+                loading={adding}
+                disabled={adding}
+                className="sm:flex-none"
+              >
+                {adding ? t('connection.adding') : t('connection.addDevice')}
+              </Button>
+              {/* 从设备导入：用当前表单凭据建临时连接拉模型，拉完即关。
+                  可在添加设备前先把模型拉到本地，无需先登记设备。 */}
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                icon={CloudDownload}
+                loading={importing}
+                onClick={handleImportNew}
+                disabled={importing}
+                className="sm:flex-none"
+              >
+                {importing ? t('connection.importing') : t('connection.importFromDevice')}
+              </Button>
+            </div>
+            {testResult && (
+              <div className={cn(
+                'mt-4 p-4 rounded-xl flex items-center gap-2 text-sm',
+                testResult.success
+                  ? 'bg-green-500/10 border border-green-500/30 text-green-400'
+                  : 'bg-red-500/10 border border-red-500/30 text-red-400'
+              )}>
+                {testResult.success
+                  ? <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  : <XCircle className="h-5 w-5 shrink-0" />}
+                <span className="font-medium">{testResult.message}</span>
+              </div>
+            )}
+            {/* 导入进度面板（新建表单的导入目标） */}
+            <ImportProgressPanel
+              t={t}
+              importing={importing}
+              importPhase={importPhase}
+              importMsg={importMsg}
+              importCurrent={importCurrent}
+              importTotal={importTotal}
+              importLog={importLog}
+            />
+          </form>
+        </div>
+      )}
 
-          {/* 现有设备列表 */}
-          <div>
-            <h3 className="text-lg font-semibold text-text mb-4 flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-              </svg>
-              Devices
-            </h3>
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-10 w-10 border-b-3 border-blue-500"></div>
-                <span className="ml-3 text-text-muted">Loading devices...</span>
-              </div>
-            ) : devices.length === 0 ? (
-              <div className="text-center py-12 bg-elevated/30 rounded-xl border border-line-soft">
-                <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                  </svg>
-                </div>
-                <p className="text-text-muted text-lg mb-1">No devices yet</p>
-                <p className="text-text-muted text-sm">Click "Add New Device" to add your first device</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {devices.map((device) => (
-                  <div
-                    key={device.id}
-                    className="bg-elevated/50 rounded-xl p-5 border border-line-soft hover:border-blue-500/30 transition-all"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-3 mb-2">
-                          <h4 className="font-semibold text-text text-lg">{device.id}</h4>
-                          <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)}`}></div>
-                        </div>
-                        <div className="text-text-soft flex items-center text-sm">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9 3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                          </svg>
-                          {device.config.host}:{device.config.port}
-                        </div>
-                        <div className="text-text-muted text-sm mt-1 flex items-center">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0a4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                          {device.config.username}
-                        </div>
+      {/* 现有设备列表 */}
+      <div>
+        <h3 className="text-lg font-semibold text-text mb-4 flex items-center gap-2">
+          <ListChecks className="h-5 w-5 text-text-muted" />
+          {t('connection.devices')}
+        </h3>
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-9 w-9 text-accent animate-spin" />
+            <span className="ml-3 text-text-muted">{t('connection.loadingDevices')}</span>
+          </div>
+        ) : devices.length === 0 ? (
+          <div className="text-center py-12 bg-elevated/30 rounded-xl border border-line-soft/70">
+            <Server className="h-14 w-14 mx-auto mb-4 text-text-muted" strokeWidth={1.5} />
+            <p className="text-text-muted text-lg mb-1">{t('connection.noDevices')}</p>
+            <p className="text-text-muted text-sm">{t('connection.noDevicesHint')}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {devices.map((device) => (
+              <div
+                key={device.id}
+                className="bg-elevated/40 rounded-xl p-5 border border-line-soft/70 hover:border-accent/40 transition-all"
+              >
+                {/* 编辑模式：展开内联编辑表单 */}
+                {editingDevice && editingDevice.id === device.id ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-semibold text-text text-lg flex items-center gap-2">
+                        <Pencil className="h-4 w-4 text-accent" />
+                        {t('connection.editing')}{device.id}
+                      </h4>
+                      <button
+                        onClick={cancelEdit}
+                        className="p-2 text-text-muted hover:text-text hover:bg-line-soft/40 rounded-lg transition-colors"
+                        title={t('connection.cancelEdit')}
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.deviceId')}</label>
+                        <Field
+                          icon={Tag}
+                          type="text"
+                          value={editForm.id}
+                          onChange={(e) => setEditForm({ ...editForm, id: e.target.value })}
+                          placeholder={t('connection.placeholderId')}
+                        />
+                        <p className="text-xs text-text-muted mt-1">{t('connection.renameHint')}</p>
                       </div>
+                      <div>
+                        <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.host')}</label>
+                        <Field
+                          icon={Globe}
+                          type="text"
+                          value={editForm.host}
+                          onChange={(e) => setEditForm({ ...editForm, host: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.port')}</label>
+                        <Field
+                          icon={Hash}
+                          type="number"
+                          value={editForm.port}
+                          onChange={(e) => setEditForm({ ...editForm, port: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.username')}</label>
+                        <Field
+                          icon={User}
+                          type="text"
+                          value={editForm.username}
+                          onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-text-soft mb-2">{t('connection.password')}</label>
+                        <Field
+                          icon={Lock}
+                          type="password"
+                          value={editForm.password}
+                          onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                          placeholder={t('connection.passwordEditPlaceholder')}
+                        />
+                      </div>
+                    </div>
+                    {/* 已连接设备编辑提示：保存会断开旧连接 */}
+                    {device.status === 'connected' && (
+                      <p className="text-xs text-amber-400 flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        {t('connection.connectedEditWarn')}
+                      </p>
+                    )}
+                    <div className="pt-2 flex flex-col sm:flex-row gap-3">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        icon={Plug}
+                        loading={editTesting}
+                        onClick={handleTestEdit}
+                        disabled={editTesting}
+                        className="sm:flex-none"
+                      >
+                        {editTesting ? t('connection.testing') : t('connection.testConnection')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="success"
+                        size="lg"
+                        icon={CheckCircle2}
+                        loading={editSaving}
+                        onClick={handleSaveEdit}
+                        disabled={editSaving}
+                        className="sm:flex-none"
+                      >
+                        {editSaving ? t('connection.saving') : t('connection.save')}
+                      </Button>
+                      {/* 从设备导入：用编辑后的凭据建临时连接拉模型 */}
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        icon={CloudDownload}
+                        loading={importing}
+                        onClick={handleImportEdit}
+                        disabled={importing}
+                        className="sm:flex-none"
+                      >
+                        {importing ? t('connection.importing') : t('connection.importFromDevice')}
+                      </Button>
+                    </div>
+                    {editTestResult && (
+                      <div className={cn(
+                        'p-4 rounded-xl flex items-center gap-2 text-sm',
+                        editTestResult.success
+                          ? 'bg-green-500/10 border border-green-500/30 text-green-400'
+                          : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                      )}>
+                        {editTestResult.success
+                          ? <CheckCircle2 className="h-5 w-5 shrink-0" />
+                          : <XCircle className="h-5 w-5 shrink-0" />}
+                        <span className="font-medium">{editTestResult.message}</span>
+                      </div>
+                    )}
+                    {/* 导入进度面板（编辑表单的导入目标） */}
+                    <ImportProgressPanel
+              t={t}
+              importing={importing}
+              importPhase={importPhase}
+              importMsg={importMsg}
+              importCurrent={importCurrent}
+              importTotal={importTotal}
+              importLog={importLog}
+            />
+                  </div>
+                ) : (
+                  /* 普通展示模式 */
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-3 mb-2">
+                        <h4 className="font-semibold text-text text-lg">{device.id}</h4>
+                        <div className={cn('w-3 h-3 rounded-full', getStatusColor(device.status))}></div>
+                      </div>
+                      <div className="text-text-soft flex items-center text-sm gap-2">
+                        <Globe className="h-4 w-4 text-text-muted" />
+                        {device.config.host}:{device.config.port}
+                      </div>
+                      <div className="text-text-muted text-sm mt-1 flex items-center gap-2">
+                        <User className="h-4 w-4 text-text-muted" />
+                        {device.config.username}
+                      </div>
+                      {/* 已连接设备的导入按钮：复用现有持久连接 */}
+                      {device.status === 'connected' && (
+                        <button
+                          onClick={() => handleImportConnected(device)}
+                          disabled={importing}
+                          className="mt-3 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          title={t('connection.importTooltip')}
+                        >
+                          <CloudDownload className="h-3.5 w-3.5" />
+                          {importing && importKey === device.id ? t('connection.importingShort') : t('connection.importFromDevice')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => openEdit(device)}
+                        className="p-2 text-text-muted hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
+                        title={t('connection.editDevice')}
+                      >
+                        <Pencil className="h-5 w-5" />
+                      </button>
                       <button
                         onClick={() => handleDeleteDevice(device.id)}
                         className="p-2 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                        title="Delete device"
+                        title={t('connection.deleteDevice')}
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
+                        <Trash2 className="h-5 w-5" />
                       </button>
                     </div>
                   </div>
-                ))}
+                )}
               </div>
-            )}
+            ))}
           </div>
-        </div>
+        )}
       </div>
-    </div>
+
+      {/* 列表项已连接设备导入的进度面板（独立于表单，挂在列表下方） */}
+      {editingDevice === null && !showAddForm && importKey && !loading && devices.length > 0 && (
+        <div className="mt-4">
+          <ImportProgressPanel
+            t={t}
+            importing={importing}
+            importPhase={importPhase}
+            importMsg={importMsg}
+            importCurrent={importCurrent}
+            importTotal={importTotal}
+            importLog={importLog}
+          />
+        </div>
+      )}
+    </Modal>
   );
 };
 

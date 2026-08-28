@@ -107,6 +107,31 @@ class YanggenWorker {
     return this.starting;
   }
 
+  /**
+   * 预热：启动 worker 并发一次 list_modules 把模型加载进内存。
+   *
+   * 解决的问题：worker 懒启动时，用户第一次打开 YANG 生成器面板才会 spawn
+   * worker（数百毫秒到秒级），其间前端可能短暂看到「插件未就绪」闪烁。
+   * 在服务启动后 fire-and-forget 调一次 warmup，把这笔成本提前付掉，
+   * 用户打开面板时 worker 已就绪、首次查询毫秒级返回。
+   *
+   * 失败不抛错（Python 未装 / models 缺失等）——只记日志，保留懒启动的
+   * 503 兜底行为。ENABLED 为 false 时直接 no-op。
+   */
+  async warmup() {
+    if (!ENABLED) return;
+    try {
+      await this.start();
+      if (this.ready) {
+        // 触发一次 list_modules 让 worker 把模型 schema 全部解析进内存，
+        // 结果丢弃即可（greeting 已带 module_count，这里只是预热缓存）。
+        await this.call('list_modules', {});
+      }
+    } catch (e) {
+      console.error('[yanggen] warmup failed (插件将在首次调用时再尝试启动):', e.message);
+    }
+  }
+
   async _start() {
     const python = await resolvePython();
     this.lastError = null;
@@ -324,6 +349,21 @@ class YanggenWorker {
   }
 
   /**
+   * 重启 worker 以重新加载磁盘上的 YANG 模型。
+   *
+   * 解决的问题：从设备 <get-schema> 拉取 .yang 文件写入 models/
+   * （含 devices/<id>/ overlay）后，运行中的 worker 持有的仍是旧 Loader
+   * 快照。stop() 之后下次 call() 会懒懒地重新 spawn，新 worker 启动时
+   * 重新解析 models 目录，新文件自然生效。
+   *
+   * 等价于 stop()；单独命名仅为调用点语义清晰（"重载模型"而非"关闭插件"）。
+   */
+  async restart() {
+    await this.stop();
+    // 不主动 start()：保持懒启动语义，下次 call() 时按需重启
+  }
+
+  /**
    * 本地状态快照（不调 worker），供 /status 路由用。
    */
   status() {
@@ -341,5 +381,10 @@ class YanggenWorker {
 
 // 模块级单例
 const client = new YanggenWorker();
+
+// 导出 models 目录解析结果，供 ConnectionManager.fetchSchemasFromDevice
+// 把从设备 <get-schema> 拉到的 .yang 写到与 worker 同一个目录。
+client.MODELS_DIR = MODELS_DIR;
+client.resolveModelsDir = resolveModelsDir;
 
 module.exports = client;

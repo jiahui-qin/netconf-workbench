@@ -47,7 +47,7 @@ function App() {
           onSelectDevice={setSelectedDeviceId}
         />
         <div className="flex-1 p-4 overflow-auto main-content">
-          <div className="fade-in h-full">
+          <div key={activeTab} className="fade-in h-full">
             {renderActivePage()}
           </div>
         </div>

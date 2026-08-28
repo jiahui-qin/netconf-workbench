@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import io from 'socket.io-client';
+import {
+  Server, Plus, Globe, Clock, Users, ChevronDown, Boxes,
+  CheckCircle2, Loader2,
+} from 'lucide-react';
+import { cn } from '../utils/cn';
+import { useI18n } from '../context/I18nContext';
 import HeartbeatHistoryModal from './HeartbeatHistoryModal';
 
 // 根据环境确定API地址
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
+  const { t } = useI18n();
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [socket, setSocket] = useState(null);
@@ -78,7 +85,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
       fetchDevices();
     } catch (error) {
       console.error('Error connecting to device:', error);
-      alert('Failed to connect: ' + (error.response?.data?.error || error.message));
+      alert(t('sidebar.connectFail') + (error.response?.data?.error || error.message));
     } finally {
       setConnectingId(null);
     }
@@ -95,7 +102,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
       fetchDevices();
     } catch (error) {
       console.error('Error disconnecting from device:', error);
-      alert('Failed to disconnect: ' + (error.response?.data?.error || error.message));
+      alert(t('sidebar.disconnectFail') + (error.response?.data?.error || error.message));
     }
   };
 
@@ -114,6 +121,9 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
     switch (heartbeatStatus) {
       case 'ok':
         return 'bg-blue-400';
+      case 'warning':
+        // 探针被设备以 rpc-error 拒绝，但连接本身健康（应用层错误，非传输层断连）
+        return 'bg-amber-400';
       case 'error':
         return 'bg-orange-500';
       default:
@@ -152,201 +162,192 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
 
   return (
     <div className="w-80 bg-gradient-to-b from-surface to-app p-5 overflow-y-auto border-r border-line/60 flex flex-col">
+      {/* 标题区 */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center space-x-2">
-            <div className="w-5 h-5 text-blue-400">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/>
-                <path d="M8 14c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-3H8v3zm-3-2h2v-4H5v4zm10-4v4h2v-4h-2z"/>
-              </svg>
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center">
+              <Server className="h-4 w-4" strokeWidth={2.2} />
             </div>
-            <h2 className="text-xl font-bold text-text">Devices</h2>
+            <h2 className="text-xl font-bold text-text">{t('sidebar.title')}</h2>
           </div>
           {!loading && devices.length > 0 && (
-            <div className="flex items-center space-x-1.5">
+            <div className="flex items-center gap-1.5">
               <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[11px] font-semibold border border-green-500/20">
-                {devices.filter(d => d.status === 'connected').length} on
+                {t('sidebar.connectedBadge', { n: devices.filter(d => d.status === 'connected').length })}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-[11px] font-semibold border border-line-soft/40">
-                {devices.length} total
+                {t('sidebar.totalBadge', { n: devices.length })}
               </span>
             </div>
           )}
         </div>
-        <p className="text-xs text-text-muted">Click to select for operations</p>
+        <p className="text-xs text-text-muted">{t('sidebar.hint')}</p>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-          <span className="ml-3 text-text-muted">Loading...</span>
+          <Loader2 className="h-7 w-7 text-accent animate-spin" />
+          <span className="ml-3 text-text-muted">{t('sidebar.loading')}</span>
         </div>
       ) : devices.length === 0 ? (
-        <div className="bg-elevated/50 rounded-xl p-6 text-center border border-line-soft">
-          <div className="w-12 h-12 mx-auto mb-3 text-text-muted">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
+        <div className="bg-elevated/50 rounded-2xl p-6 text-center border border-line-soft">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-hover/50 flex items-center justify-center text-text-muted">
+            <Plus className="h-6 w-6" strokeWidth={1.8} />
           </div>
-          <p className="text-text-muted text-sm">No devices yet</p>
-          <p className="text-text-muted text-xs mt-1">Add a device to get started</p>
+          <p className="text-text-muted text-sm">{t('sidebar.noDevices')}</p>
+          <p className="text-text-muted text-xs mt-1">{t('sidebar.noDevicesHint')}</p>
         </div>
       ) : (
         <ul className="space-y-3 flex-1">
-          {devices.map((device) => (
-            <li
-              key={device.id}
-              className={`relative bg-elevated/50 rounded-xl p-4 border transition-all duration-200 hover:shadow-md cursor-pointer overflow-hidden ${
-                selectedDeviceId === device.id
-                  ? 'border-blue-500 bg-elevated/80 shadow-sm'
-                  : 'border-line-soft hover:border-blue-500/50'
-              }`}
-              onClick={() => {
-                if (device.status === 'connected') {
-                  onSelectDevice(selectedDeviceId === device.id ? null : device.id);
-                }
-              }}
-            >
-              {selectedDeviceId === device.id && (
-                <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-blue-500"></div>
-              )}
-              <div className="flex items-start justify-between">
+          {devices.map((device) => {
+            const isSelected = selectedDeviceId === device.id;
+            return (
+              <li
+                key={device.id}
+                className={cn(
+                  'relative bg-elevated/50 rounded-2xl p-4 border transition-all duration-200 cursor-pointer overflow-hidden',
+                  isSelected
+                    ? 'border-accent bg-elevated/80 shadow-sm'
+                    : 'border-line-soft/60 hover:border-accent/50 hover:bg-elevated/70',
+                )}
+                onClick={() => {
+                  if (device.status === 'connected') {
+                    onSelectDevice(selectedDeviceId === device.id ? null : device.id);
+                  }
+                }}
+              >
+                {isSelected && (
+                  <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-accent"></div>
+                )}
+                <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">
-                  <div className="flex items-center space-x-3 mb-2">
-                    <h3 className="font-semibold text-text text-base truncate" title={device.id}>{device.id}</h3>
-                    <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-ring-base/60 shadow-sm`}></div>
+                    <div className="flex items-center gap-2.5 mb-2">
+                      <h3 className="font-semibold text-text text-base truncate" title={device.id}>{device.id}</h3>
+                      <span className={cn(
+                        'w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-ring-base/60',
+                        getStatusColor(device.status),
+                      )}></span>
+                    </div>
+                    <div className="text-sm text-text-soft flex items-center min-w-0 truncate" title={`${device.config.host}:${device.config.port}`}>
+                      <Globe className="h-3.5 w-3.5 mr-1.5 text-text-muted shrink-0" strokeWidth={2} />
+                      {device.config.host}:{device.config.port}
+                    </div>
                   </div>
-                  <div className="text-sm text-text-soft flex items-center min-w-0 truncate" title={`${device.config.host}:${device.config.port}`}>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 mr-1.5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                    </svg>
-                    {device.config.host}:{device.config.port}
-                  </div>
-                </div>
 
-                <div className="flex flex-col items-end space-y-2">
-                  {/* 连接/断开按钮 */}
-                  {device.status === 'disconnected' ? (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleConnect(device.id);
-                      }}
-                      disabled={connectingId === device.id}
-                      className="px-3 py-1.5 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white text-xs font-medium rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1"
-                    >
-                      {connectingId === device.id ? (
-                        <>
-                          <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
-                          <span>Connecting...</span>
-                        </>
-                      ) : (
-                        <span>Connect</span>
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDisconnect(device.id);
-                      }}
-                      className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-xs font-medium rounded-lg transition-all flex items-center space-x-1"
-                    >
-                      <span>Disconnect</span>
-                    </button>
-                  )}
-
-                  {/* 心跳状态指示器 + 历史图标按钮 */}
-                  <div className="flex items-center space-x-1">
-                    <span className="text-xs text-text-muted">Heartbeat</span>
-                    <div className={`w-3.5 h-3.5 rounded-full ${getHeartbeatColor(device.heartbeatStatus)} ring-2 ring-ring-base/40 shadow-sm`}></div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHeartbeatModalDeviceId(device.id);
-                      }}
-                      className="ml-1 p-1 rounded-md text-text-muted hover:text-purple-400 hover:bg-hover/60 transition-colors"
-                      title="View heartbeat history"
-                      aria-label={`Heartbeat history for ${device.id}`}
-                    >
-                      {/* 小时钟图标 */}
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* 时间信息 */}
-              <div className="mt-3 pt-3 border-t border-line-soft flex justify-between text-xs text-text-muted">
-                <div className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0a9 9 0 0118 0z" />
-                  </svg>
-                  Last HB: {formatDateTime(device.lastHeartbeat)}
-                </div>
-                <div className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0a3 3 0 016 0zm6 3a2 2 0 11-4 0a2 2 0 014 0zM7 10a2 2 0 11-4 0a2 2 0 014 0z" />
-                  </svg>
-                  {device.config.username}
-                </div>
-              </div>
-
-              {/* 设备能力（YANG 模块）：仅连接成功且有模块时展示，可点击展开列表 */}
-              {device.status === 'connected' && (() => {
-                const modules = parseCapModules(device.deviceCapabilities);
-                if (modules.length === 0) return null;
-                const expanded = expandedCapDeviceId === device.id;
-                return (
-                  <div className="mt-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setExpandedCapDeviceId(expanded ? null : device.id);
-                      }}
-                      className="w-full flex items-center justify-between text-xs text-text-muted hover:text-emerald-400 transition-colors group"
-                      title="设备通告的 YANG 模块"
-                    >
-                      <span className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1 text-emerald-400/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                        </svg>
-                        {modules.length} 个 YANG 模块
-                      </span>
-                      <svg className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                    {expanded && (
-                      <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg bg-app/60 border border-line-soft/50 p-2 space-y-0.5">
-                        {modules.map((m) => (
-                          <div key={m.name} className="flex items-center justify-between text-[11px] text-text-soft font-mono leading-relaxed">
-                            <span className="truncate" title={m.name}>{m.name}</span>
-                            {m.revision && (
-                              <span className="text-text-muted ml-2 flex-shrink-0">{m.revision}</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {/* 连接/断开按钮 */}
+                    {device.status === 'disconnected' ? (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleConnect(device.id);
+                        }}
+                        disabled={connectingId === device.id}
+                        className="btn btn-success btn-sm"
+                      >
+                        {connectingId === device.id ? (
+                          <>
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <span>{t('sidebar.connecting')}</span>
+                          </>
+                        ) : (
+                          <span>{t('sidebar.connect')}</span>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDisconnect(device.id);
+                        }}
+                        className="btn btn-danger btn-sm"
+                      >
+                        <span>{t('sidebar.disconnect')}</span>
+                      </button>
                     )}
-                  </div>
-                );
-              })()}
 
-              {/* 选中状态提示 */}
-              {selectedDeviceId === device.id && (
-                <div className="mt-2 pt-2 border-t border-blue-500/30 text-blue-400 text-xs flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 mr-1" viewBox="0 0 24 24" fill="currentColor">
-                    <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 00-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clipRule="evenodd" />
-                  </svg>
-                  Selected for operations
+                    {/* 心跳状态指示器 + 历史图标按钮 */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-text-muted">{t('sidebar.heartbeat')}</span>
+                      <span className={cn(
+                        'w-3 h-3 rounded-full ring-2 ring-ring-base/40',
+                        getHeartbeatColor(device.heartbeatStatus),
+                      )}></span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setHeartbeatModalDeviceId(device.id);
+                        }}
+                        className="ml-1 p-1 rounded-md text-text-muted hover:text-purple-400 hover:bg-hover/60 transition-colors"
+                        title={t('sidebar.hbHistoryTitle')}
+                        aria-label={t('sidebar.hbHistoryAria', { id: device.id })}
+                      >
+                        <Clock className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </li>
-          ))}
+
+                {/* 时间信息 */}
+                <div className="mt-3 pt-3 border-t border-line-soft/50 flex justify-between text-xs text-text-muted">
+                  <div className="flex items-center">
+                    <Clock className="h-3 w-3 mr-1" strokeWidth={2} />
+                    {t('sidebar.lastHb')}{formatDateTime(device.lastHeartbeat)}
+                  </div>
+                  <div className="flex items-center">
+                    <Users className="h-3 w-3 mr-1" strokeWidth={2} />
+                    {device.config.username}
+                  </div>
+                </div>
+
+                {/* 设备能力（YANG 模块）：仅连接成功且有模块时展示，可点击展开列表 */}
+                {device.status === 'connected' && (() => {
+                  const modules = parseCapModules(device.deviceCapabilities);
+                  if (modules.length === 0) return null;
+                  const expanded = expandedCapDeviceId === device.id;
+                  return (
+                    <div className="mt-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedCapDeviceId(expanded ? null : device.id);
+                        }}
+                        className="w-full flex items-center justify-between text-xs text-text-muted hover:text-emerald-400 transition-colors group"
+                        title={t('sidebar.capModulesTitle')}
+                      >
+                        <span className="flex items-center">
+                          <Boxes className="h-3.5 w-3.5 mr-1 text-emerald-400/70" strokeWidth={2} />
+                          {t('sidebar.capModulesCount', { n: modules.length })}
+                        </span>
+                        <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} strokeWidth={2} />
+                      </button>
+                      {expanded && (
+                        <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg bg-app/60 border border-line-soft/50 p-2 space-y-0.5 fade-in">
+                          {modules.map((m) => (
+                            <div key={m.name} className="flex items-center justify-between text-[11px] text-text-soft font-mono leading-relaxed">
+                              <span className="truncate" title={m.name}>{m.name}</span>
+                              {m.revision && (
+                                <span className="text-text-muted ml-2 shrink-0">{m.revision}</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 选中状态提示 */}
+                {isSelected && (
+                  <div className="mt-2 pt-2 border-t border-accent/30 text-accent text-xs flex items-center">
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" strokeWidth={2} />
+                    {t('sidebar.selected')}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 

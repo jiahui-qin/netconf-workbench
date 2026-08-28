@@ -41,33 +41,42 @@ class NotificationManager {
   //   3. undefined（stop$ 触发后的停止信号）
   // 这里只把真通知推给前端，过滤掉确认响应和停止信号，
   // 否则订阅确认会被显示成一条假通知。
+  //
+  // 订阅本身（subscription.stream.subscribe）不再在这里直接调用，而是委托给
+  // connectionManager.setupLockedSubscription——它把 create-subscription 的「发送
+  // + 等初始响应」包进 RPC 串行锁，消除「开订阅的瞬间并发 RPC 串扰」的遗留风险，
+  // 首帧一到就释放锁，后续通知流不持锁。初始确认帧在锁内被消费掉，不会回调到
+  // 下面的 onNotification，所以这里的 ok/rpc-reply 过滤只是防御性兜底。
   setupNotificationListener(connectionId, subscriptionId, subscription) {
     // 确保只设置一次监听器
-    if (!subscription.listening) {
-      subscription.listening = true;
+    if (subscription.listening) return;
 
-      subscription.stream.subscribe(
-        (notification) => {
-          // 停止信号，忽略
-          if (notification === undefined || notification === null) return;
-          // 订阅确认 rpc-reply（库收到 create-subscription 的 ok 响应），忽略
-          const result = notification && notification.result;
-          if (result && typeof result === 'object') {
-            if (Object.prototype.hasOwnProperty.call(result, 'ok')) return;
-            if (Object.prototype.hasOwnProperty.call(result, 'rpc-reply')) return;
-          }
-          this.handleNotification(connectionId, subscriptionId, notification);
-        },
-        (error) => {
-          console.error(`Error in subscription ${subscriptionId}:`, error);
-          subscription.listening = false;
-        },
-        () => {
-          console.log(`Subscription ${subscriptionId} completed`);
-          subscription.listening = false;
+    connectionManager.setupLockedSubscription(
+      connectionId,
+      subscriptionId,
+      // onNotification：真通知（初始确认帧已被 setupLockedSubscription 消费）
+      (notification) => {
+        // 停止信号，忽略
+        if (notification === undefined || notification === null) return;
+        // 防御性兜底：过滤掉漏网的订阅确认帧（正常不会到这）
+        const result = notification && notification.result;
+        if (result && typeof result === 'object') {
+          if (Object.prototype.hasOwnProperty.call(result, 'ok')) return;
+          if (Object.prototype.hasOwnProperty.call(result, 'rpc-reply')) return;
         }
-      );
-    }
+        this.handleNotification(connectionId, subscriptionId, notification);
+      },
+      // onError
+      (error) => {
+        console.error(`Error in subscription ${subscriptionId}:`, error);
+        subscription.listening = false;
+      },
+      // onComplete
+      () => {
+        console.log(`Subscription ${subscriptionId} completed`);
+        subscription.listening = false;
+      }
+    );
   }
 
   // 处理接收到的通知

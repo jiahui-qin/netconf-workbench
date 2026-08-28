@@ -3,16 +3,22 @@ import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import { formatXml, minifyXml, isXml } from '../utils/xmlFormat';
 import { useTheme } from '../context/ThemeContext';
+import { useI18n } from '../context/I18nContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 import YangGeneratorModal from '../components/YangGeneratorModal';
 import * as yangApi from '../utils/yangApi';
+import {
+  MessageSquare, Send, AlignLeft, Sparkles, Copy, Check, Download,
+  Code2, CheckCircle2, Clock, Trash2, Loader2, Terminal,
+} from 'lucide-react';
+import { cn } from '../utils/cn';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 // 后端历史是 outgoing/incoming 成对记录（incoming 的 relatedMessageId 指向 outgoing.id）。
 // 这里把它们配对成单条 { id, request, response, timestamp, isError } 供列表渲染。
 // 响应记录的 message 字段：成功时是库的 {xml, result}，失败时是 {error}（带 isError:true）。
-function pairHistory(records) {
+function pairHistory(records, t) {
   const outgoing = new Map();
   const pairs = [];
   for (const r of records) {
@@ -27,7 +33,7 @@ function pairHistory(records) {
     const isError = !!r.isError;
     let responseContent;
     if (isError) {
-      responseContent = 'Error: ' + (r.message?.error || 'Unknown error');
+      responseContent = t('message.errorPrefix') + (r.message?.error || t('message.unknownError'));
     } else {
       const m = r.message;
       responseContent = (m && typeof m.xml === 'string')
@@ -48,7 +54,12 @@ function pairHistory(records) {
 
 const MessagePage = ({ selectedDeviceId }) => {
   const { theme } = useTheme();
-  const [message, setMessage] = useState('<rpc><get-config><source><running/></source><filter type="subtree"><configuration/></filter></get-config></rpc>');
+  const { t } = useI18n();
+  // 默认报文：取完整 running 配置。不硬编码 <filter type="subtree"><configuration/></filter>——
+  // <configuration/> 是 Juniper 私有根节点，openconfig 设备会报
+  // "Subtree filter node 'configuration' without a namespace does not match any YANG nodes"。
+  // 与 ConfigPage.buildGetConfigRpc('') 的输出保持一致，跨设备通用。
+  const [message, setMessage] = useState('<rpc><get-config><source><running/></source></get-config></rpc>');
   const [responseRaw, setResponseRaw] = useState('');      // 后端原始响应字符串
   const [responseView, setResponseView] = useState('formatted'); // 'formatted' | 'compressed'
   const [isErrorResponse, setIsErrorResponse] = useState(false); // 非 XML（如 Error: ...）时降级
@@ -71,12 +82,12 @@ const MessagePage = ({ selectedDeviceId }) => {
       const res = await axios.get(`${API_URL}/api/messages/history`, {
         params: { connectionId: selectedDeviceId, limit: 100 }
       });
-      setHistory(pairHistory(res.data || []));
+      setHistory(pairHistory(res.data || [], t));
     } catch (error) {
       console.error('Error fetching message history:', error);
       setHistory([]);
     }
-  }, [selectedDeviceId]);
+  }, [selectedDeviceId, t]);
 
   useEffect(() => {
     refreshHistory();
@@ -104,7 +115,7 @@ const MessagePage = ({ selectedDeviceId }) => {
 
   const handleSendMessage = async () => {
     if (!selectedDeviceId) {
-      alert('Please select a connected device from the sidebar');
+      alert(t('message.selectDeviceAlert'));
       return;
     }
 
@@ -130,7 +141,7 @@ const MessagePage = ({ selectedDeviceId }) => {
       refreshHistory();
     } catch (error) {
       console.error('Error sending message:', error);
-      setResponseRaw('Error: ' + (error.response?.data?.error || error.message));
+      setResponseRaw(t('message.errorPrefix') + (error.response?.data?.error || error.message));
       setIsErrorResponse(true);
       setCopied(false);
       // 失败也记录了历史，刷新以显示这条失败记录
@@ -191,7 +202,7 @@ const MessagePage = ({ selectedDeviceId }) => {
       setHistory([]);
     } catch (error) {
       console.error('Error clearing message history:', error);
-      alert('Failed to clear history: ' + (error.response?.data?.error || error.message));
+      alert(t('message.clearHistoryFail') + (error.response?.data?.error || error.message));
     }
   };
 
@@ -217,99 +228,66 @@ const MessagePage = ({ selectedDeviceId }) => {
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
-        <div className="text-center p-8 bg-surface rounded-2xl border border-line shadow-lg max-w-md">
-          <div className="w-16 h-16 mx-auto mb-4 text-text-muted">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
+        <div className="text-center p-8 card max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-elevated/60 flex items-center justify-center text-text-muted">
+            <Terminal className="h-8 w-8" strokeWidth={1.5} />
           </div>
-          <h2 className="text-xl font-semibold text-text mb-2">Select a Device</h2>
-          <p className="text-text-muted text-sm">Please connect and select a device from the sidebar to send Netconf messages</p>
+          <h2 className="text-xl font-semibold text-text mb-2">{t('message.selectDevice')}</h2>
+          <p className="text-text-muted text-sm">{t('message.selectDeviceHint')}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col space-y-4">
+    <div className="h-full flex flex-col gap-4">
       {/* Header */}
-      <div className="bg-surface rounded-2xl p-6 shadow-lg border border-line">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <div className="card p-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-text mb-2 flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              Netconf Message Console
+            <h2 className="text-2xl font-bold text-text mb-2 flex items-center gap-2">
+              <span className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center">
+                <MessageSquare className="h-5 w-5" strokeWidth={2.2} />
+              </span>
+              {t('message.console')}
             </h2>
-            <p className="text-text-muted text-sm">Connected to: <span className="text-blue-400 font-medium">{selectedDeviceId}</span></p>
+            <p className="text-text-muted text-sm">{t('message.connectedTo')}<span className="text-accent font-medium">{selectedDeviceId}</span></p>
           </div>
 
-          <div className="flex space-x-3">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setShowYangGen(true)}
-              className="px-5 py-3 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center space-x-2"
-              title="用 YANG 模型驱动生成 NETCONF XML"
+              className="btn btn-success-soft btn-md"
+              title={t('message.yangGenTooltip')}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>从 YANG 生成</span>
+              <Sparkles className="h-4 w-4" strokeWidth={2.2} />
+              <span>{t('message.fromYang')}</span>
             </button>
             <button
               onClick={handleFormatMessage}
-              className="px-5 py-3 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center space-x-2 disabled:opacity-50"
+              className="btn btn-secondary btn-md"
               disabled={isFormatting}
             >
-              {isFormatting ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  <span>Formatting...</span>
-                </>
-              ) : (
-                <>
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
-                  </svg>
-                  <span>Format</span>
-                </>
-              )}
+              {isFormatting ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlignLeft className="h-4 w-4" strokeWidth={2.2} />}
+              <span>{isFormatting ? t('message.formatting') : t('message.format')}</span>
             </button>
             <button
               onClick={handleSendMessage}
-              className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-medium rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+              className="btn btn-success btn-md"
               disabled={loading}
             >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  <span>Sending...</span>
-                </>
-              ) : (
-                <>
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                  </svg>
-                  <span>Send Message</span>
-                </>
-              )}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" strokeWidth={2.2} />}
+              <span>{loading ? t('message.sending') : t('message.sendMessage')}</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Editor Panels */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0">
         {/* Request Panel */}
-        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line flex flex-col">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-text flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
-              Request (RPC)
-            </h3>
-          </div>
+        <div className="card p-5 flex flex-col min-h-0">
+          <PanelHeading icon={Code2} iconClass="text-accent" title={t('message.request')} />
           <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line">
             <Editor
               height="100%"
@@ -331,81 +309,72 @@ const MessagePage = ({ selectedDeviceId }) => {
         </div>
 
         {/* Response Panel */}
-        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line flex flex-col">
+        <div className="card p-5 flex flex-col min-h-0">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h3 className="text-lg font-semibold text-text flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Response
-              {isErrorResponse && (
-                <span className="ml-3 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-xs font-medium border border-red-500/20">Error</span>
-              )}
-            </h3>
+            <PanelHeading
+              icon={CheckCircle2}
+              iconClass="text-green-400"
+              title={t('message.response')}
+              badge={isErrorResponse ? t('message.errorBadge') : null}
+            />
             {/* Response 工具栏：仅在有内容且是 XML 时显示（错误文本无格式化/压缩意义） */}
             {responseRaw && !isErrorResponse && isXml(responseRaw) && (
               <div className="flex items-center gap-2">
                 <div className="flex items-center bg-elevated/50 rounded-lg p-0.5 border border-line-soft/40">
                   <button
                     onClick={() => setResponseView('formatted')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'formatted' ? 'bg-blue-600 text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50'}`}
-                    title="Pretty-print with indentation"
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
+                      responseView === 'formatted' ? 'bg-accent text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50',
+                    )}
+                    title={t('message.formatTooltip')}
                   >
-                    Format
+                    {t('message.format')}
                   </button>
                   <button
                     onClick={() => setResponseView('compressed')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${responseView === 'compressed' ? 'bg-blue-600 text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50'}`}
-                    title="Compress to a single line"
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
+                      responseView === 'compressed' ? 'bg-accent text-white shadow-sm' : 'text-text-soft hover:text-text hover:bg-hover/50',
+                    )}
+                    title={t('message.compressTooltip')}
                   >
-                    Compress
+                    {t('message.compress')}
                   </button>
                 </div>
                 <button
                   onClick={handleCopy}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all flex items-center space-x-1 border border-line-soft/40"
-                  title="Copy to clipboard"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-colors flex items-center gap-1 border border-line-soft/40"
+                  title={t('message.copyTooltip')}
                 >
                   {copied ? (
                     <>
-                      <svg className="w-3.5 h-3.5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span className="text-green-400">Copied!</span>
+                      <Check className="w-3.5 h-3.5 text-green-400" strokeWidth={2.4} />
+                      <span className="text-green-400">{t('message.copied')}</span>
                     </>
                   ) : (
                     <>
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
-                      <span>Copy</span>
+                      <Copy className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>{t('message.copy')}</span>
                     </>
                   )}
                 </button>
                 <button
                   onClick={handleDownload}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all flex items-center space-x-1 border border-line-soft/40"
-                  title="Download as .xml"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-colors flex items-center gap-1 border border-line-soft/40"
+                  title={t('message.downloadTooltip')}
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  <span>Download</span>
+                  <Download className="w-3.5 h-3.5" strokeWidth={2.2} />
+                  <span>{t('message.download')}</span>
                 </button>
                 <button
                   onClick={handleParseResponse}
                   disabled={isParsing}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-400 transition-all flex items-center space-x-1 border border-emerald-500/30 disabled:opacity-50"
-                  title="用 YANG 模型把响应 XML 解析回 JSON"
+                  className="btn btn-success-soft btn-sm"
+                  title={t('message.parseTooltip')}
                 >
-                  {isParsing ? (
-                    <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-emerald-400"></div>
-                  ) : (
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                    </svg>
-                  )}
-                  <span>{isParsing ? '解析中...' : '解析为 JSON'}</span>
+                  {isParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Code2 className="h-3.5 w-3.5" strokeWidth={2.2} />}
+                  <span>{isParsing ? t('message.parsing') : t('message.parseToJson')}</span>
                 </button>
               </div>
             )}
@@ -444,10 +413,8 @@ const MessagePage = ({ selectedDeviceId }) => {
             ) : (
               <div className="h-full flex items-center justify-center text-text-muted bg-app">
                 <div className="text-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 text-text-disabled" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  <p>Response will appear here</p>
+                  <Terminal className="h-12 w-12 mx-auto mb-3 text-text-disabled" strokeWidth={1.5} />
+                  <p>{t('message.responseEmpty')}</p>
                 </div>
               </div>
             )}
@@ -457,19 +424,14 @@ const MessagePage = ({ selectedDeviceId }) => {
 
       {/* 反向解析结果：点「解析为 JSON」后在此展示 */}
       {(parsedJson || parseError) && (
-        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
+        <div className="card p-5 fade-in">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-semibold text-text flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
-              解析为 JSON
-            </h3>
+            <PanelHeading icon={Code2} iconClass="text-emerald-400" title={t('message.parseJsonTitle')} />
             <button
               onClick={() => { setParsedJson(''); setParseError(''); }}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft transition-all border border-line-soft/40"
+              className="btn btn-secondary btn-sm"
             >
-              关闭
+              {t('message.close')}
             </button>
           </div>
           {parseError ? (
@@ -500,42 +462,38 @@ const MessagePage = ({ selectedDeviceId }) => {
 
       {/* History Panel */}
       {history.length > 0 && (
-        <div className="bg-surface rounded-2xl p-5 shadow-lg border border-line">
+        <div className="card p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-text flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Recent Messages
-              <span className="ml-3 px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-xs font-medium border border-line-soft/40">
+            <h3 className="text-lg font-semibold text-text flex items-center gap-2">
+              <Clock className="h-5 w-5 text-purple-400" strokeWidth={2.2} />
+              {t('message.recent')}
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-xs font-medium border border-line-soft/40">
                 {history.length}
               </span>
             </h3>
             <button
               onClick={handleClearHistory}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-elevated/60 hover:bg-hover text-text-soft hover:text-text transition-all flex items-center space-x-1 border border-line-soft/40"
-              title="Clear history for this device"
+              className="btn btn-secondary btn-sm"
+              title={t('message.clearTooltip')}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              <span>Clear</span>
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>{t('message.clear')}</span>
             </button>
           </div>
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {history.slice(-20).reverse().map((item) => (
               <div
                 key={item.id}
-                className="p-3 bg-elevated/50 rounded-xl border border-line-soft hover:border-blue-500/50 transition-all cursor-pointer group"
+                className="p-3 bg-elevated/50 rounded-xl border border-line-soft/60 hover:border-accent/50 transition-colors cursor-pointer"
                 onClick={() => handleSelectHistory(item)}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center space-x-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     {/* 响应状态点：绿 ok / 红 error */}
-                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.isError ? 'bg-red-500' : 'bg-green-500'}`}></span>
+                    <span className={cn('w-2 h-2 rounded-full shrink-0', item.isError ? 'bg-red-500' : 'bg-green-500')}></span>
                     <span className="text-xs font-mono text-text-soft truncate">{item.request.substring(0, 100)}</span>
                   </div>
-                  <span className="text-xs text-text-muted flex-shrink-0 ml-2">{new Date(item.timestamp).toLocaleString()}</span>
+                  <span className="text-xs text-text-muted shrink-0 ml-2">{new Date(item.timestamp).toLocaleString()}</span>
                 </div>
                 {item.isError && (
                   <div className="text-xs text-red-400 truncate mt-1">{item.response}</div>
@@ -557,5 +515,16 @@ const MessagePage = ({ selectedDeviceId }) => {
     </div>
   );
 };
+
+// 面板小标题：图标 + 标题 + 可选 badge
+const PanelHeading = ({ icon: Icon, iconClass, title, badge }) => (
+  <h3 className="text-lg font-semibold text-text flex items-center gap-2">
+    <Icon className={cn('h-5 w-5', iconClass)} strokeWidth={2.2} />
+    {title}
+    {badge && (
+      <span className="ml-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-xs font-medium border border-red-500/20">{badge}</span>
+    )}
+  </h3>
+);
 
 export default MessagePage;

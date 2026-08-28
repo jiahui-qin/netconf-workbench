@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import io from 'socket.io-client';
+import { Clock, Loader2, Activity } from 'lucide-react';
+import Modal from './Modal';
+import { useI18n } from '../context/I18nContext';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 // 心跳历史模态框：打开时拉一次历史，打开期间监听 socket 'heartbeatUpdate' 实时 prepend。
-// 视觉风格与 ConnectionManager 模态框一致（bg-black/60 遮罩、from-surface to-app 主体、语义色 token）。
+// 遮罩 / Esc 关闭 / 点击外部关闭 / 进入动画 / 顶部装饰条均由共享 Modal 基础组件提供。
 const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
+  const { t } = useI18n();
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,7 +29,7 @@ const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
       setHistory(list.slice().reverse());
     } catch (err) {
       console.error('Error fetching heartbeat history:', err);
-      setError('Failed to load heartbeat history: ' + (err.response?.data?.error || err.message));
+      setError(t('heartbeat.loadFail') + (err.response?.data?.error || err.message));
       setHistory([]);
     } finally {
       setLoading(false);
@@ -56,15 +60,6 @@ const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
     };
   }, [deviceId]);
 
-  // Esc 关闭
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const formatTime = (ts) => {
     if (!ts) return '-';
     try {
@@ -75,103 +70,95 @@ const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+    <Modal
+      show={!!deviceId}
+      onClose={onClose}
+      size="md"
+      headerIcon={Activity}
+      headerAccent="bg-gradient-to-br from-purple-500 to-indigo-600"
+      header={
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold text-text">{t('heartbeat.title')}</h2>
+          <p className="text-sm text-text-muted truncate" title={deviceId}>{deviceId}</p>
+        </div>
+      }
     >
-      <div
-        className="bg-gradient-to-br from-surface to-app rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden border border-line flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* 头部 */}
-        <div className="bg-surface px-6 py-4 border-b border-line flex justify-between items-center">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold text-text">Heartbeat History</h2>
-              <p className="text-sm text-text-muted truncate" title={deviceId}>{deviceId}</p>
-            </div>
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 text-purple-500 animate-spin" />
+          <span className="ml-3 text-text-muted">{t('heartbeat.loading')}</span>
+        </div>
+      ) : error ? (
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+          {error}
+        </div>
+      ) : history.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-text-muted">
+          <Clock className="h-12 w-12 mb-3 text-text-disabled" strokeWidth={1.5} />
+          <p>{t('heartbeat.none')}</p>
+          <p className="text-xs mt-1">{t('heartbeat.noneHint')}</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-sm text-text-muted">
+              {t('heartbeat.count', { n: history.length })}
+            </span>
+            <span className="text-xs text-text-muted">{t('heartbeat.realtime')}</span>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-hover text-text-muted hover:text-text transition-colors flex-shrink-0"
-            title="Close (Esc)"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* 主体 */}
-        <div className="p-6 overflow-y-auto flex-1">
-          {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500"></div>
-              <span className="ml-3 text-text-muted">Loading...</span>
-            </div>
-          ) : error ? (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
-              {error}
-            </div>
-          ) : history.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-text-muted">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mb-3 text-text-disabled" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p>No heartbeat records yet</p>
-              <p className="text-xs mt-1">Records appear here every 30s while the device is connected</p>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm text-text-muted">
-                  {history.length} record{history.length === 1 ? '' : 's'} · newest first
-                </span>
-                <span className="text-xs text-text-muted">Real-time updates enabled</span>
-              </div>
-              <ul className="space-y-2">
-                {history.map((entry, idx) => {
-                  const isError = entry.status === 'error';
-                  return (
-                    <li
-                      key={`${entry.timestamp}-${idx}`}
-                      className={`p-3 rounded-xl border flex items-start space-x-3 ${
-                        isError
-                          ? 'bg-red-500/5 border-red-500/30'
-                          : 'bg-elevated/40 border-line-soft'
-                      }`}
-                    >
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1.5 ${
-                          isError ? 'bg-red-500' : 'bg-green-500'
-                        } ring-2 ring-ring-base/40`}
-                        title={isError ? 'error' : 'ok'}
-                      ></span>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-sm font-medium ${isError ? 'text-red-400' : 'text-text-soft'}`}>
-                            {isError ? 'Error' : 'OK'}
-                          </span>
-                          <span className="text-xs text-text-muted font-mono">{formatTime(entry.timestamp)}</span>
-                        </div>
-                        {isError && entry.message && (
-                          <div className="text-xs text-red-400/90 mt-1 break-all font-mono">{entry.message}</div>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+          <ul className="space-y-2">
+            {history.map((entry, idx) => {
+              const isError = entry.status === 'error';
+              // warning：探针被设备以 rpc-error 拒绝，但连接本身健康（应用层错误）
+              const isWarning = entry.status === 'warning';
+              const rowCls = isError
+                ? 'bg-red-500/5 border-red-500/30'
+                : isWarning
+                  ? 'bg-amber-500/5 border-amber-500/30'
+                  : 'bg-elevated/40 border-line-soft';
+              const dotCls = isError
+                ? 'bg-red-500'
+                : isWarning
+                  ? 'bg-amber-400'
+                  : 'bg-green-500';
+              const labelCls = isError
+                ? 'text-red-400'
+                : isWarning
+                  ? 'text-amber-400'
+                  : 'text-text-soft';
+              const labelKey = isError ? 'heartbeat.statusError' : isWarning ? 'heartbeat.statusWarning' : 'heartbeat.statusOk';
+              const label = t(labelKey);
+              const title = isError ? 'error' : isWarning ? 'warning' : 'ok';
+              const msgCls = isError
+                ? 'text-red-400/90'
+                : 'text-amber-400/90';
+              return (
+                <li
+                  key={`${entry.timestamp}-${idx}`}
+                  className={`p-3 rounded-xl border flex items-start space-x-3 ${rowCls}`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1.5 ${dotCls} ring-2 ring-ring-base/40`}
+                    title={title}
+                  ></span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-sm font-medium ${labelCls}`}>
+                        {label}
+                      </span>
+                      <span className="text-xs text-text-muted font-mono">{formatTime(entry.timestamp)}</span>
+                    </div>
+                    {(isError || isWarning) && entry.message && (
+                      <div className={`text-xs ${msgCls} mt-1 break-all font-mono`}>{entry.message}</div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </Modal>
   );
 };
 

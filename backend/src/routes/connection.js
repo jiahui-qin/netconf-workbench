@@ -120,6 +120,23 @@ router.get('/:id', (req, res) => {
   }
 });
 
+// 编辑设备配置（host/port/username/password，可选改名）
+// body: { config: {host, port, username, password}, newId? }
+// 已连接设备会被断开（凭据已变，旧通道无效），前端提示用户重新连接。
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { config, newId } = req.body;
+    if (!config) {
+      return res.status(400).json({ error: 'config is required' });
+    }
+    const result = await connectionManager.updateDevice(id, config, newId);
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 // 删除设备
 router.delete('/:id', async (req, res) => {
   try {

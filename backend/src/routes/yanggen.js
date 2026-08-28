@@ -19,6 +19,7 @@
 const express = require('express');
 const router = express.Router();
 const client = require('../plugins/yanggen/Client');
+const connectionManager = require('../core/ConnectionManager');
 
 // 把 worker 调用结果映射成 HTTP 响应。业务 handler 把方法名与请求体
 // 传进来，这里统一处理成功/失败两种分支。
@@ -137,6 +138,48 @@ router.post('/validate', async (req, res) => {
     return res.status(400).json({ error: 'module 必填' });
   }
   await dispatch(res, 'validate', { module, root, data });
+});
+
+// 从设备拉取缺失的 YANG 模型（<get-schema>，RFC 6022）
+//
+// 不走 worker（dispatch），而是调 ConnectionManager.fetchSchemasFromDevice：
+// 向设备发 ietf-netconf-monitoring 的 <get> netconf-state/schemas 列清单，
+// 与本地 models 目录比对后逐个 <get-schema> 拉取并落盘，最后 stop worker
+// 让下次 call 懒重启重读磁盘。进度经 socket.io 的 schemaImportProgress 实时推前端。
+//
+// 前端在导入面板点「从设备导入」，传当前选中的 connectionId。响应返回汇总
+// （fetched/skipped/total/failed/reloaded），但实时进度主要靠 socket 推送。
+router.post('/import-from-device', async (req, res) => {
+  const { connectionId } = req.body || {};
+  if (!connectionId) {
+    return res.status(400).json({ error: 'connectionId 必填' });
+  }
+  try {
+    const result = await connectionManager.fetchSchemasFromDevice(connectionId);
+    res.json(result);
+  } catch (error) {
+    // 设备未连接 / 不支持 ietf-netconf-monitoring / models 目录不可写等
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 用临时凭据导入 YANG 模型（不要求设备已在设备管理里登记或已连接）。
+// 供「新建设备 / 编辑设备」表单里的导入按钮：还没建立持久连接时，用表单里
+// 填的凭据建一次性 NETCONF 连接，拉完模型即关闭，不留下无主连接。
+// body: { config: {host, port, username, password}, progressKey }
+// 进度经现有 importProgressEmitter 推 schemaImportProgress，payload 的
+// connectionId 字段用前端传的 progressKey，让前端按 key 过滤。
+router.post('/import-with-config', async (req, res) => {
+  const { config, progressKey } = req.body || {};
+  if (!config) {
+    return res.status(400).json({ error: 'config 必填' });
+  }
+  try {
+    const result = await connectionManager.fetchSchemasWithConfig(config, progressKey);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 module.exports = router;

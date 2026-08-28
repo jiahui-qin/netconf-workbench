@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import {
+  ArrowRight, Plus, CheckCircle2, Bell, Server, MessageSquare,
+  Settings, Globe, Loader2,
+} from 'lucide-react';
+import { cn } from '../utils/cn';
+import { useI18n } from '../context/I18nContext';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 // 欢迎落地页：作为应用默认首页，给出一眼可见的设备概览和快捷入口。
 // 自包含——自己 fetch 设备列表和通知历史，不依赖 Sidebar 的状态。
 const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceId }) => {
+  const { t } = useI18n();
   const [devices, setDevices] = useState([]);
   const [notificationCount, setNotificationCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -42,7 +49,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
   // 快捷入口：需要先选已连接设备的功能，未选时给出提示而非静默跳转
   const requireConnected = (target) => {
     if (connectedCount === 0) {
-      alert('Please connect a device first (use the Manage Devices button or the sidebar).');
+      alert(t('home.requireConnectedAlert'));
       return;
     }
     // 已有选中且仍连着就用它；否则取第一个已连接设备
@@ -70,40 +77,36 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
   return (
     <div className="h-full overflow-auto">
       {/* Hero 区 */}
-      <div className="relative mb-8 rounded-3xl overflow-hidden border border-line-soft shadow-2xl">
+      <div className="relative mb-8 rounded-3xl overflow-hidden border border-line-soft/70 shadow-md slide-in">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 via-purple-600/10 to-transparent"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgb(var(--c-accent)/0.15),transparent_60%)]"></div>
         <div className="relative p-8 md:p-10">
-          <div className="flex items-center space-x-4 mb-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
-              <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-md">
+              <ArrowRight className="h-7 w-7 text-white" strokeWidth={2.5} />
             </div>
             <div>
               <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
-                Netconf Tool
+                {t('home.brand')}
               </h1>
               <p className="text-text-soft text-sm md:text-base mt-1">
-                Professional NETCONF device management — send RPCs, subscribe to notifications, inspect config.
+                {t('home.sub')}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 mt-5">
-            <span className="inline-flex items-center space-x-2 px-4 py-2 bg-app/60 backdrop-blur rounded-full border border-line-soft">
-              <span className={`w-2.5 h-2.5 rounded-full ${connectedCount > 0 ? 'bg-green-400' : 'bg-text-muted'} ${connectedCount > 0 ? 'animate-pulse' : ''}`}></span>
+            <span className="inline-flex items-center gap-2 px-4 py-2 bg-app/60 backdrop-blur rounded-full border border-line-soft/70">
+              <span className={cn(
+                'w-2.5 h-2.5 rounded-full',
+                connectedCount > 0 ? 'bg-green-400 animate-pulse' : 'bg-text-muted',
+              )}></span>
               <span className="text-sm text-text-soft font-medium">
-                {loading ? 'Loading…' : `${connectedCount} / ${totalCount} devices connected`}
+                {loading ? t('home.loadingStats') : t('home.statsConnected', { c: connectedCount, t: totalCount })}
               </span>
             </span>
-            <button
-              onClick={onManageDevices}
-              className="inline-flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-full text-sm font-medium transition-all duration-200 transform hover:scale-105 shadow-lg"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              <span>Manage Devices</span>
+            <button onClick={onManageDevices} className="btn btn-success btn-md rounded-full">
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+              <span>{t('home.manageDevices')}</span>
             </button>
           </div>
         </div>
@@ -112,61 +115,58 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
       {/* 统计卡片 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
         <StatCard
-          label="Total Devices"
+          label={t('home.statTotal')}
           value={loading ? '—' : totalCount}
           accent="from-blue-500 to-cyan-500"
-          icon="M12 6v6m0 0v6m0-6h6m-6 0H6"
-          sub="registered in store"
+          Icon={Server}
+          sub={t('home.statTotalSub')}
         />
         <StatCard
-          label="Connected"
+          label={t('home.statConnected')}
           value={loading ? '—' : connectedCount}
           accent="from-green-500 to-emerald-500"
-          icon="M5 13l4 4L19 7"
-          sub="active SSH sessions"
+          Icon={CheckCircle2}
+          sub={t('home.statConnectedSub')}
         />
         <StatCard
-          label="Recent Notifications"
+          label={t('home.statNotif')}
           value={loading ? '—' : notificationCount}
           accent="from-purple-500 to-pink-500"
-          icon="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5"
-          sub="last 50 stored"
+          Icon={Bell}
+          sub={t('home.statNotifSub')}
         />
       </div>
 
       {/* 快捷入口 */}
       <div className="mb-8">
-        <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center space-x-2">
-          <div className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></div>
-          <span>Quick Actions</span>
-        </h2>
+        <SectionHeading>{t('home.quickActions')}</SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <ActionCard
-            title="Manage Devices"
-            desc="Add, connect, or remove NETCONF devices"
-            accent="from-green-500/20 to-emerald-500/20 border-green-500/30"
-            icon="M12 4v16m8-8H4"
+            title={t('home.actionManage')}
+            desc={t('home.actionManageDesc')}
+            tint="green"
+            Icon={Plus}
             onClick={onManageDevices}
           />
           <ActionCard
-            title="Send RPC Message"
-            desc="Compose and send raw NETCONF RPC XML"
-            accent="from-blue-500/20 to-cyan-500/20 border-blue-500/30"
-            icon="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+            title={t('home.actionRpc')}
+            desc={t('home.actionRpcDesc')}
+            tint="blue"
+            Icon={MessageSquare}
             onClick={() => requireConnected('messages')}
           />
           <ActionCard
-            title="Subscribe to Notifications"
-            desc="Create a NETCONF notification subscription"
-            accent="from-emerald-500/20 to-teal-500/20 border-emerald-500/30"
-            icon="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5"
+            title={t('home.actionNotif')}
+            desc={t('home.actionNotifDesc')}
+            tint="emerald"
+            Icon={Bell}
             onClick={() => requireConnected('notifications')}
           />
           <ActionCard
-            title="View Configuration"
-            desc="Fetch and inspect the running config"
-            accent="from-purple-500/20 to-indigo-500/20 border-purple-500/30"
-            icon="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            title={t('home.actionConfig')}
+            desc={t('home.actionConfigDesc')}
+            tint="purple"
+            Icon={Settings}
             onClick={() => requireConnected('config')}
           />
         </div>
@@ -174,29 +174,22 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
 
       {/* 设备速览 */}
       <div>
-        <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center space-x-2">
-          <div className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></div>
-          <span>Devices</span>
-        </h2>
+        <SectionHeading>{t('home.devices')}</SectionHeading>
         {loading ? (
           <div className="flex items-center justify-center py-10 text-text-muted">
-            <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-blue-500"></div>
-            <span className="ml-3">Loading devices…</span>
+            <Loader2 className="h-7 w-7 text-accent animate-spin" />
+            <span className="ml-3">{t('home.loadingDevices')}</span>
           </div>
         ) : devices.length === 0 ? (
-          <div className="bg-surface/50 rounded-2xl p-8 text-center border border-line-soft">
-            <div className="w-14 h-14 mx-auto mb-3 text-text-muted">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
+          <div className="bg-surface/50 rounded-2xl p-8 text-center border border-line-soft/70">
+            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-hover/50 flex items-center justify-center text-text-muted">
+              <Plus className="h-7 w-7" strokeWidth={1.8} />
             </div>
-            <p className="text-text-soft font-medium">No devices yet</p>
-            <p className="text-text-muted text-sm mt-1">Add a device to get started.</p>
-            <button
-              onClick={onManageDevices}
-              className="mt-4 px-5 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 rounded-xl text-sm font-medium transition-all transform hover:scale-105"
-            >
-              Add Device
+            <p className="text-text-soft font-medium">{t('home.noDevices')}</p>
+            <p className="text-text-muted text-sm mt-1">{t('home.noDevicesHint')}</p>
+            <button onClick={onManageDevices} className="btn btn-success btn-md mt-4">
+              <Plus className="h-4 w-4" strokeWidth={2.4} />
+              {t('home.addDevice')}
             </button>
           </div>
         ) : (
@@ -207,35 +200,37 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
               return (
                 <div
                   key={device.id}
-                  className={`relative bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-5 border transition-all duration-200 ${
+                  className={cn(
+                    'relative bg-surface rounded-2xl p-5 border transition-all duration-200',
                     isSelected
-                      ? 'border-blue-500 shadow-lg shadow-blue-500/10'
-                      : 'border-line-soft hover:border-blue-500/40 hover:shadow-md'
-                  }`}
+                      ? 'border-accent shadow-glow-accent'
+                      : 'border-line-soft/70 hover:border-accent/40 hover:shadow-md',
+                  )}
                 >
-                  {isSelected && <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-blue-500"></div>}
+                  {isSelected && <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-accent"></div>}
                   <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <div className={`w-3 h-3 rounded-full ${getStatusColor(device.status)} ring-2 ring-ring-base/50`}></div>
+                    <div className="flex items-center gap-3">
+                      <span className={cn(
+                        'w-3 h-3 rounded-full ring-2 ring-ring-base/50',
+                        getStatusColor(device.status),
+                      )}></span>
                       <h3 className="font-semibold text-text text-base">{device.id}</h3>
                     </div>
                     {isConnected ? (
                       <button
                         onClick={() => handleQuickSelect(device)}
-                        className="px-3 py-1.5 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-xs font-medium rounded-lg transition-all"
+                        className="btn btn-primary btn-sm"
                       >
-                        Select & Open
+                        {t('home.selectOpen')}
                       </button>
                     ) : (
                       <span className="px-3 py-1.5 bg-elevated/60 text-text-muted text-xs font-medium rounded-lg">
-                        Disconnected
+                        {t('home.disconnected')}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center text-sm text-text-muted">
-                    <svg className="w-3.5 h-3.5 mr-1.5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                    </svg>
+                    <Globe className="w-3.5 h-3.5 mr-1.5 text-text-muted" strokeWidth={2} />
                     {(device.config && device.config.host) ? `${device.config.host}:${device.config.port || 830}` : '-'}
                     <span className="mx-2 text-text-disabled">·</span>
                     {(device.config && device.config.username) || '-'}
@@ -250,34 +245,50 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
   );
 };
 
-// 统计卡片
-const StatCard = ({ label, value, sub, accent, icon }) => (
-  <div className="bg-gradient-to-br from-surface/80 to-app/80 rounded-2xl p-5 border border-line-soft shadow-xl">
+// 区段小标题：左侧渐变小色条 + 文字
+const SectionHeading = ({ children }) => (
+  <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center gap-2">
+    <span className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></span>
+    <span>{children}</span>
+  </h2>
+);
+
+// 统计卡片：lucide 图标 + 渐变图标底
+const StatCard = ({ label, value, sub, accent, Icon }) => (
+  <div className="card p-5">
     <div className="flex items-center justify-between">
       <div>
         <p className="text-xs uppercase tracking-wider text-text-muted font-medium">{label}</p>
         <p className="text-3xl font-bold text-text mt-1">{value}</p>
         {sub && <p className="text-xs text-text-muted mt-1">{sub}</p>}
       </div>
-      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${accent} flex items-center justify-center shadow-lg`}>
-        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
-        </svg>
+      <div className={cn(
+        'w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center shadow-md',
+        accent,
+      )}>
+        <Icon className="w-6 h-6 text-white" strokeWidth={2.2} />
       </div>
     </div>
   </div>
 );
 
-// 快捷入口卡片
-const ActionCard = ({ title, desc, accent, icon, onClick }) => (
+// 快捷入口卡片：tint 控制色调，hover 微抬升
+const TINTS = {
+  green:   'bg-green-500/10 border-green-500/25 text-green-400',
+  blue:    'bg-blue-500/10 border-blue-500/25 text-blue-400',
+  emerald: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400',
+  purple:  'bg-purple-500/10 border-purple-500/25 text-purple-400',
+};
+const ActionCard = ({ title, desc, tint = 'blue', Icon, onClick }) => (
   <button
     onClick={onClick}
-    className={`text-left bg-gradient-to-br ${accent} rounded-2xl p-5 border transition-all duration-200 transform hover:scale-[1.03] hover:shadow-lg group`}
+    className="text-left bg-surface rounded-2xl p-5 border border-line-soft/70 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-line group"
   >
-    <div className="w-10 h-10 rounded-xl bg-app/40 flex items-center justify-center mb-3 group-hover:bg-app/60 transition-colors">
-      <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
-      </svg>
+    <div className={cn(
+      'w-10 h-10 rounded-xl flex items-center justify-center mb-3 border transition-colors',
+      TINTS[tint],
+    )}>
+      <Icon className="w-5 h-5" strokeWidth={2.2} />
     </div>
     <h3 className="font-semibold text-text text-sm mb-1">{title}</h3>
     <p className="text-xs text-text-soft/80 leading-relaxed">{desc}</p>
