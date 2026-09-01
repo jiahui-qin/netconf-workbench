@@ -24,6 +24,7 @@ import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 import * as yangApi from '../utils/yangApi';
 import Modal from './Modal';
 import Button from './Button';
+import SearchableSelect from './SearchableSelect';
 import { cn } from '../utils/cn';
 
 const WRAPS = [
@@ -150,11 +151,16 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
     setError('');
     try {
       const tpl = await yangApi.buildTemplate({ module, root });
-      setData(JSON.stringify(tpl.data || {}, null, 2));
-      // get-config/get 默认 filter 为空对象（选整棵子树）
+      const tplJson = JSON.stringify(tpl.data || {}, null, 2);
+      // edit-config/rpc/bare 编辑 data；get-config/get 的 data 字段后端不用，
+      // 真正生效的是 filter，所以把骨架填进 filter 编辑器，让用户直接在
+      // filter 里裁剪选择子树（含 content match 节点）。
       if (needsFilter) {
         setFilterMode('subtree');
-        setFilterText('{}');
+        setFilterText(tplJson);
+        setData('{}');
+      } else {
+        setData(tplJson);
       }
       setStep(2);
     } catch (e) {
@@ -281,42 +287,36 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.module')}</label>
-              <select
+              <SearchableSelect
                 value={module}
-                onChange={(e) => setModule(e.target.value)}
-                className="select"
-              >
-                <option value="">{t('yanggen.selectModule')}</option>
-                {modules.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
+                onChange={setModule}
+                options={modules}
+                placeholder={t('yanggen.selectModule')}
+                emptyText={t('yanggen.noMatch')}
+                disabled={!ready}
+                ariaLabel={t('yanggen.module')}
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.root')}</label>
-              <select
+              <SearchableSelect
                 value={root}
-                onChange={(e) => setRoot(e.target.value)}
+                onChange={setRoot}
+                options={roots.map((r) => ({ value: r.name, label: `${r.name} (${r.kind})` }))}
+                placeholder={t('yanggen.selectRoot')}
+                emptyText={t('yanggen.noMatch')}
                 disabled={!roots.length}
-                className="select disabled:opacity-50"
-              >
-                <option value="">{t('yanggen.selectRoot')}</option>
-                {roots.map((r) => (
-                  <option key={r.name} value={r.name}>{r.name} ({r.kind})</option>
-                ))}
-              </select>
+                ariaLabel={t('yanggen.root')}
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.wrap')}</label>
-              <select
+              <SearchableSelect
                 value={wrap}
-                onChange={(e) => setWrap(e.target.value)}
-                className="select"
-              >
-                {WRAPS.map((w) => (
-                  <option key={w.value} value={w.value}>{w.label}</option>
-                ))}
-              </select>
+                onChange={setWrap}
+                options={WRAPS}
+                ariaLabel={t('yanggen.wrap')}
+              />
             </div>
           </div>
           <p className="text-xs text-text-muted">{WRAP_DESC_KEY[wrap] ? t(WRAP_DESC_KEY[wrap]) : ''}</p>
@@ -324,15 +324,13 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
           {(wrap === 'edit-config' || wrap === 'get-config') && (
             <div>
               <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.target')}</label>
-              <select
+              <SearchableSelect
                 value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                className="select max-w-[12rem]"
-              >
-                {TARGETS.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+                onChange={setTarget}
+                options={TARGETS}
+                ariaLabel={t('yanggen.target')}
+                className="max-w-[12rem]"
+              />
             </div>
           )}
 
@@ -366,33 +364,35 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.dataJson')}</label>
-              <div className="h-72 rounded-xl overflow-hidden border border-line/70">
-                <Editor
-                  height="100%"
-                  defaultLanguage="json"
-                  value={data}
-                  onChange={(v) => setData(v || '')}
-                  theme={monacoThemeId(theme)}
-                  beforeMount={registerMonacoThemes}
-                  options={{
-                    minimap: { enabled: false },
-                    scrollBeyondLastLine: false,
-                    wordWrap: 'on',
-                    fontSize: 13,
-                    lineNumbers: 'on',
-                    automaticLayout: true
-                  }}
-                />
+          <div className={cn('grid gap-4', needsFilter ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2')}>
+            {!needsFilter && (
+              <div>
+                <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.dataJson')}</label>
+                <div className="h-72 rounded-xl overflow-hidden border border-line/70">
+                  <Editor
+                    height="100%"
+                    defaultLanguage="json"
+                    value={data}
+                    onChange={(v) => setData(v || '')}
+                    theme={monacoThemeId(theme)}
+                    beforeMount={registerMonacoThemes}
+                    options={{
+                      minimap: { enabled: false },
+                      scrollBeyondLastLine: false,
+                      wordWrap: 'on',
+                      fontSize: 13,
+                      lineNumbers: 'on',
+                      automaticLayout: true
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {needsFilter ? (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-text-soft">filter</label>
+                  <label className="text-sm font-medium text-text-soft">filter {t('yanggen.dataJson')}</label>
                   <div className="flex items-center bg-elevated/50 rounded-lg p-0.5 border border-line-soft/40">
                     <button
                       onClick={() => { setFilterMode('subtree'); setFilterText(filterMode === 'subtree' ? filterText : '{}'); }}
@@ -430,17 +430,19 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
                 </div>
                 <div className="mt-2">
                   <label className="block text-xs font-medium text-text-muted mb-1">{t('yanggen.withDefaults')}</label>
-                  <select
+                  <SearchableSelect
                     value={withDefaults}
-                    onChange={(e) => setWithDefaults(e.target.value)}
-                    className="select max-w-[12rem] text-sm py-1.5"
-                  >
-                    <option value="">{t('yanggen.withDefaultsNone')}</option>
-                    <option value="report-all">report-all</option>
-                    <option value="report-all-tagged">report-all-tagged</option>
-                    <option value="trim">trim</option>
-                    <option value="explicit">explicit</option>
-                  </select>
+                    onChange={setWithDefaults}
+                    options={[
+                      { value: '', label: t('yanggen.withDefaultsNone') },
+                      { value: 'report-all', label: 'report-all' },
+                      { value: 'report-all-tagged', label: 'report-all-tagged' },
+                      { value: 'trim', label: 'trim' },
+                      { value: 'explicit', label: 'explicit' },
+                    ]}
+                    ariaLabel={t('yanggen.withDefaults')}
+                    className="max-w-[12rem] text-sm"
+                  />
                 </div>
               </div>
             ) : (
