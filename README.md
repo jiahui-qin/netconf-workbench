@@ -4,14 +4,15 @@
 
 ## ✨ 功能特性
 
-- 📡 **多连接管理** - 同时管理多个Netconf设备连接
-- 💓 **心跳监控** - 实时监控设备连接状态，自动检测连接健康
-- 💬 **Netconf消息** - 发送和接收Netconf XML消息，支持历史记录
-- 🔔 **实时通知** - 订阅和接收设备通知
-- ⚙️ **配置管理** - 查看和管理设备配置
-- 🧩 **YANG 插件** - 基于 [yang-xml-gen](../yang-xml-gen) 用 YANG 模型驱动生成 / 解析 / 校验 NETCONF XML（可选，需另装 Python 依赖）
-- 🎨 **现代化界面** - 响应式设计，深色主题，流畅动画
-- 📦 **开箱即用** - 支持打包成独立可执行文件
+- 📡 **多连接管理** - 同时管理多个Netconf设备连接，支持连接测试、手动重连/断开、设备凭据持久化
+- 💓 **心跳监控** - 实时监控设备连接状态，自动检测连接健康，心跳历史可查
+- 💬 **Netconf消息** - 发送和接收Netconf XML消息，支持历史记录；RPC 串行锁保证单连接上的请求有序执行，避免并发冲突
+- 🔔 **实时通知** - 订阅和接收设备通知，通知历史可查
+- ⚙️ **配置管理** - 查看 `running` / `candidate` / `startup` 数据存储配置
+- 🧩 **YANG 插件** - 基于 [yang-xml-gen](../yang-xml-gen) 用 YANG 模型驱动生成 / 解析 / 校验 NETCONF XML；支持从设备 `<get-schema>` 拉取 YANG 模型并按设备隔离存放（可选，需另装 Python 依赖）
+- 🌐 **中英文 i18n** - 前端界面中英文双语一键切换
+- 🎨 **多主题界面** - Dark / Light / Midnight / Nord / Solarized 五套主题，响应式设计，流畅动画
+- 📦 **开箱即用** - 支持打包成独立可执行文件（Windows/Linux/macOS）
 - 🐳 **Docker支持** - 一键部署容器化应用
 - 🪟 **Windows优化** - 专为Windows平台提供启动脚本和打包工具
 
@@ -29,6 +30,7 @@
 - Tailwind CSS 3
 - Monaco Editor (代码编辑器)
 - Socket.io-client
+- i18n（自研轻量方案，中英文双语）
 
 ## 🚀 快速开始
 
@@ -191,9 +193,11 @@ docker-compose up -d
 
 Netconf Tool 内置一个可选的 **YANG 模型驱动** 插件，基于同仓库的 [`yang-xml-gen`](../yang-xml-gen) 项目，让你不用手写 NETCONF XML：
 
-- **正向生成**：选 YANG 模型 + 根节点 → 填数据 → 自动生成 `edit-config` / `get-config` / `get` / `rpc` / 裸 XML
+- **正向生成**：选 YANG 模型 + 根节点 → 填数据 → 自动生成 `edit-config` / `get-config` / `get` / `rpc` / 裸 XML；get-config/get 模式下模板骨架直接填入 filter 编辑器，便于裁剪选择子树
 - **反向解析**：把设备返回的 `<rpc-reply>` 或配置片段解析回 JSON
 - **内联校验**：发送前按 YANG 类型约束做预检，越界/类型不符会给出告警（非阻断）
+- **设备模型导入**：通过 RFC 6022 `<get-schema>` 从在线设备拉取 YANG 模型，按设备 ID 隔离存放到 `models/devices/<id>/` overlay 目录，与共享标准库（IETF/IANA）共存；同名模块以最新 revision 为准
+- **可搜索下拉**：模块/根节点列表支持输入子串快速筛选，适配上百个 YANG 模块的场景
 
 插件**默认启用但懒加载**：未安装 Python 依赖时主服务照常启动，只在调用 `/api/yanggen/*` 时返回 503 + 安装提示。
 
@@ -221,7 +225,7 @@ pip install -e .
 |---|---|---|
 | `YANG_GEN_ENABLED` | `true` | 设为 `false` 完全禁用插件 |
 | `YANG_GEN_PYTHON` | 自动探测 `python` / `python3` / `py` | Python 可执行路径 |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models`（相对 backend） | YANG 模型目录 |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models`（相对 backend） | YANG 模型根目录；其下 `devices/<id>/` 子目录为按设备隔离的 overlay，由「设备模型导入」自动写入 |
 
 ### 验证
 
@@ -242,6 +246,8 @@ curl http://localhost:3001/api/yanggen/status
 - **`moduleCount: 0`**：models 目录找不到。检查 `YANG_GEN_MODELS_DIR` 是否指向正确的目录，或保持默认（与 yang-xml-gen 同仓时通常不用设）。
 - **首次调用较慢（几秒）**：worker 启动时要解析全部 YANG 模型，只发生一次，之后常驻复用。
 - **生成器产出的 XML 带 `nc:` 前缀能直接发送吗**：能。发送管线会自动识别并剥离 NETCONF base 命名空间前缀（`<nc:rpc xmlns:nc="...">`），无需手动改写。手写的带前缀 XML 同样支持。
+- **「设备模型导入」后模块没更新**：导入按设备 ID 写入 `models/devices/<id>/`，需要重启插件 worker 才会重新加载 Loader（避免运行中替换 schema 导致不一致）。重启后端或调用一次会触发懒重启。
+- **模块/根节点太多找不到**：生成器面板的下拉框支持输入子串过滤，直接键入模块名关键字即可。
 
 ## 📖 使用说明
 
@@ -284,9 +290,11 @@ netconfSub/
 ├── backend/
 │   ├── src/
 │   │   ├── core/
-│   │   │   ├── ConnectionManager.js      # 连接管理和心跳
+│   │   │   ├── ConnectionManager.js      # 连接管理 / 心跳 / RPC 串行锁
 │   │   │   ├── MessageHandler.js         # 消息处理
 │   │   │   ├── NotificationManager.js    # 通知管理
+│   │   │   ├── DeviceStore.js            # 设备凭据持久化（磁盘）
+│   │   │   ├── xmlRpc.js                 # NETCONF XML 请求/响应序列化
 │   │   │   └── errors.js                 # 连接错误分类
 │   │   ├── plugins/
 │   │   │   └── yanggen/
@@ -295,22 +303,31 @@ netconfSub/
 │   │       ├── connection.js             # 连接API
 │   │       ├── message.js                # 消息API
 │   │       ├── notification.js           # 通知API
-│   │       └── yanggen.js                # YANG 插件API
+│   │       └── yanggen.js                # YANG 插件API（含设备模型导入）
 │   ├── index.js                          # 后端入口
 │   └── package.json
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── Navbar.jsx
+│   │   │   ├── Navbar.jsx                # 顶栏（设备/主题/语言切换）
 │   │   │   ├── Sidebar.jsx
 │   │   │   ├── ConnectionManager.jsx
-│   │   │   └── YangGeneratorModal.jsx    # YANG 生成器面板
+│   │   │   ├── YangGeneratorModal.jsx    # YANG 生成器面板
+│   │   │   ├── SearchableSelect.jsx      # 可搜索下拉组件
+│   │   │   ├── HeartbeatHistoryModal.jsx # 心跳历史弹窗
+│   │   │   ├── Modal.jsx / Button.jsx / Card.jsx
 │   │   ├── pages/
+│   │   │   ├── HomePage.jsx
 │   │   │   ├── MessagePage.jsx
 │   │   │   ├── NotificationPage.jsx
 │   │   │   └── ConfigPage.jsx
+│   │   ├── i18n/
+│   │   │   └── translations.js           # 中英文文案表
 │   │   ├── utils/
-│   │   │   └── yangApi.js                # YANG 插件 API 封装
+│   │   │   ├── yangApi.js                # YANG 插件 API 封装
+│   │   │   ├── monacoThemes.js           # 5 套主题注册
+│   │   │   ├── xmlFormat.js              # XML 格式化
+│   │   │   └── cn.js
 │   │   └── App.jsx
 │   └── package.json
 ├── scripts/                              # Windows 启动 / 打包脚本 + 跨平台 start.js
@@ -330,11 +347,17 @@ netconfSub/
 ## 🔌 API接口
 
 ### 连接管理
-- `POST /api/connections/create` - 创建连接
+- `POST /api/connections/add` - 添加设备连接凭据
+- `POST /api/connections/test` - 测试连接（不保存）
+- `POST /api/connections/:id/connect` - 建立连接
+- `POST /api/connections/:id/disconnect` - 断开连接
 - `GET /api/connections` - 获取所有连接
 - `GET /api/connections/:id` - 获取连接信息
-- `GET /api/connections/:id/status/detail` - 获取详细连接状态
+- `PUT /api/connections/:id` - 更新连接凭据
 - `DELETE /api/connections/:id` - 删除连接
+- `GET /api/connections/:id/status` - 获取连接状态
+- `GET /api/connections/:id/status/detail` - 获取详细连接状态
+- `GET /api/connections/:id/heartbeat-history` - 获取心跳历史
 - `POST /api/connections/cleanup` - 清理闲置连接
 
 ### 消息处理
@@ -358,6 +381,8 @@ netconfSub/
 - `POST /api/yanggen/build` - 根据数据生成 NETCONF XML
 - `POST /api/yanggen/parse` - 解析 XML 回 JSON（reply/fragment 两种模式）
 - `POST /api/yanggen/validate` - YANG 类型约束校验
+- `POST /api/yanggen/import-from-device` - 通过 `<get-schema>` 从在线设备拉取 YANG 模型到 `devices/<id>/` overlay
+- `POST /api/yanggen/import-with-config` - 用已有 YANG 配置文本导入模型
 
 ### 系统
 - `GET /health` - 健康检查
@@ -367,12 +392,13 @@ netconfSub/
 - 默认心跳间隔：30秒
 - 通过发送简单的Netconf请求检测连接健康
 - 实时更新连接状态（通过Socket.io广播）
-- 支持查看最后心跳时间
+- 心跳历史可在「心跳历史」弹窗中查看时间线，定位断连时刻
+- **RPC 串行锁**：同一连接上的请求排队执行，避免并发 RPC 互相错乱回包；锁粒度为单连接，不同连接互不阻塞
 
 ## 🎨 界面预览
 
-- **深色主题** - 护眼的深色设计
-- **渐变色彩** - 现代的渐变配色方案
+- **五套主题** - Dark / Light / Midnight / Nord / Solarized，运行时一键切换
+- **中英文双语** - 顶部语言切换，协议术语保留英文
 - **响应式布局** - 适配各种屏幕尺寸
 - **流畅动画** - 平滑的过渡和交互反馈
 - **实时更新** - WebSocket实时推送状态变化
