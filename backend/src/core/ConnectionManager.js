@@ -499,9 +499,11 @@ class ConnectionManager {
     // 必须走 RPC 串行锁（同 executeRPC）：这条兜底 RPC 命中 rpc-error 时也会触发
     // netconf-client 的 handleError，若与用户 RPC 并发会把错误 fan-out 串扰归因。
     // 锁保证它和用户 RPC 永不并发。
+    // <get> 不显式声明 xmlns：netconf-client 的 sendRequest 在 <rpc> 上自动加
+    // NETCONF base 命名空间，<get> 继承即可。显式写错 URI 会导致设备报
+    // "No module with namespace ... in the context"。
     const request = {
       get: {
-        $: { xmlns: 'urn:ietf:params:netconf:base:1.0' },
         filter: {
           $: { type: 'subtree' },
           'netconf-state': {
@@ -1131,9 +1133,13 @@ class ConnectionManager {
 
     // 第 1 步：列设备上的 schema 清单
     onProgress({ phase: 'list', message: '正在向设备查询可下载的 YANG 模型清单...' });
+    // 注意：<get> 不显式声明 xmlns。netconf-client 的 sendRequest 会在外层 <rpc>
+    // 上自动加 NETCONF base 命名空间（urn:ietf:params:xml:ns:netconf:base:1.0），
+    // <get> 继承父元素命名空间即可。若在 <get> 上写错 URI（如 ...params:netconf:base
+    // 而非 ...params:xml:ns:netconf:base），设备会因命名空间不一致报
+    // "No module with namespace ... in the context"。
     const listRequest = {
       get: {
-        $: { xmlns: 'urn:ietf:params:netconf:base:1.0' },
         filter: {
           $: { type: 'subtree' },
           'netconf-state': {
