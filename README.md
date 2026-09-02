@@ -1,443 +1,365 @@
 # Netconf Tool
 
-一个现代化的Netconf设备管理工具，支持多连接管理、实时心跳监控、通知订阅、消息发送和配置管理。
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
+[![React](https://img.shields.io/badge/react-19-61dafb.svg)](https://react.dev)
+[![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-deployment)
+[![Python](https://img.shields.io/badge/python-optional%20(YANG%20plugin)-3776ab.svg)](#yang-plugin-optional)
 
-## ✨ 功能特性
+A modern, web-based NETCONF device management tool. Manage multiple device
+connections, send/receive NETCONF XML messages with a live RPC history, subscribe
+to notifications, browse running/candidate/startup config, and generate
+schema-driven XML from YANG models — all from a single-page UI.
 
-- 📡 **多连接管理** - 同时管理多个Netconf设备连接，支持连接测试、手动重连/断开、设备凭据持久化
-- 💓 **心跳监控** - 实时监控设备连接状态，自动检测连接健康，心跳历史可查
-- 💬 **Netconf消息** - 发送和接收Netconf XML消息，支持历史记录；RPC 串行锁保证单连接上的请求有序执行，避免并发冲突
-- 🔔 **实时通知** - 订阅和接收设备通知，通知历史可查
-- ⚙️ **配置管理** - 查看 `running` / `candidate` / `startup` 数据存储配置
-- 🧩 **YANG 插件** - 基于 [yang-xml-gen](../yang-xml-gen) 用 YANG 模型驱动生成 / 解析 / 校验 NETCONF XML；支持从设备 `<get-schema>` 拉取 YANG 模型并按设备隔离存放（可选，需另装 Python 依赖）
-- 🌐 **中英文 i18n** - 前端界面中英文双语一键切换
-- 🎨 **多主题界面** - Dark / Light / Midnight / Nord / Solarized 五套主题，响应式设计，流畅动画
-- 📦 **开箱即用** - 支持打包成独立可执行文件（Windows/Linux/macOS）
-- 🐳 **Docker支持** - 一键部署容器化应用
-- 🪟 **Windows优化** - 专为Windows平台提供启动脚本和打包工具
+> 中文文档见 [README_zh.md](README_zh.md)（Chinese documentation).
 
-## 🛠️ 技术栈
+---
 
-### 后端
-- Node.js
-- Express.js
-- netconf-client
-- Socket.io (实时通信)
+## Table of contents
 
-### 前端
-- React 19
-- Vite
-- Tailwind CSS 3
-- Monaco Editor (代码编辑器)
-- Socket.io-client
-- i18n（自研轻量方案，中英文双语）
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [YANG plugin (optional)](#yang-plugin-optional)
+- [Docker deployment](#docker-deployment)
+- [Packaging as a standalone binary](#packaging-as-a-standalone-binary)
+- [API reference](#api-reference)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 
-## 🚀 快速开始
+## Features
 
-### 前置条件
+- 📡 **Multi-connection management** — connect to several NETCONF devices at once;
+  test, reconnect, disconnect, and persist credentials (AES-256-GCM encrypted at rest).
+- 💓 **Heartbeat monitoring** — periodic health probes with a viewable heartbeat
+  history timeline; status broadcast in real time via Socket.io.
+- 💬 **NETCONF messaging** — send/receive XML RPCs with full history; per-connection
+  **RPC serial lock** prevents concurrent-RPC reply corruption on a shared SSH channel.
+- 🔔 **Live notifications** — subscribe to device notifications (`create-subscription`)
+  and review notification history.
+- ⚙️ **Config management** — read `running` / `candidate` / `startup` datastores with
+  optional subtree filters.
+- 🧩 **YANG plugin** — generate, parse, and validate NETCONF XML from YANG models
+  via the sibling [`yang-xml-gen`](../yang-xml-gen) project. Fetch device schemas with
+  RFC 6022 `<get-schema>`; view and download a device's YANG models as a ZIP.
+- 🌐 **i18n** — English / Chinese UI, switchable at runtime.
+- 🎨 **5 themes** — Dark, Light, Midnight, Nord, Solarized.
+- 📦 **Single-port deploy** — backend serves the built frontend on one port; ship as a
+  Docker image or a pkg-bundled executable (Windows / Linux / macOS).
 
-确保你的系统已安装：
-- Node.js (v18+ 推荐)
-- npm (v9+)
+## Screenshots
 
-### 一键启动（推荐，本地部署）
+Screenshots are in [`test/screenshots/`](test/screenshots/). Key views:
 
-在项目根目录执行：
+| | |
+|---|---|
+| Initial page | `01_initial_page.png` |
+| Device manager | `02_device_manager.png` |
+| Add device form | `03_add_device_form.png` |
+| Connected device | `05_first_device_added.png` |
+
+## Tech stack
+
+**Backend** — Node.js 18+, Express 5, Socket.io, [`netconf-client`](https://www.npmjs.com/package/netconf-client),
+optional Python 3.10+ worker for YANG.
+
+**Frontend** — React 19, Vite, Tailwind CSS 3, Monaco Editor, Socket.io-client,
+a lightweight in-house i18n layer.
+
+## Quick start
+
+### Prerequisites
+
+- Node.js v18+ (v20+ recommended)
+- npm v9+
+- (optional) Python 3.10+ for the YANG plugin
+
+### One-command launch (local)
+
+From the repo root:
 
 ```bash
 npm start
 ```
 
-脚本会自动完成：
-1. 检查并安装前后端依赖（已安装则跳过）
-2. 构建前端（`frontend/dist` 已存在则跳过，加快二次启动）
-3. 同步前端构建产物到 `backend/dist`
-4. 启动后端服务，**单端口**提供 API 与前端页面
+This installs dependencies (if missing), builds the frontend (skipped if
+`frontend/dist` exists), syncs it to `backend/dist`, and starts the backend —
+serving both API and UI on a **single port**.
 
-启动后访问 **http://localhost:3001** 即可使用。
+Open **http://localhost:3001**.
 
-> 📌 想强制重新构建前端？删除 `frontend/dist` 目录后再 `npm start`，或直接执行 `npm run rebuild`。
-> 📌 自定义端口？`PORT=8080 npm start`（Windows PowerShell：`$env:PORT=8080; npm start`）。
+> Force a frontend rebuild: delete `frontend/dist` and run `npm start`, or run
+> `npm run rebuild`.\
+> Custom port: `PORT=8080 npm start` (PowerShell: `$env:PORT=8080; npm start`).
 
-### 开发模式（热更新，可选）
+### Development mode (hot reload)
 
-需要改前端代码并实时预览时，分两个终端：
-
-```bash
-# 终端 1：起后端
-npm run dev:backend
-
-# 终端 2：起前端（Vite HMR，访问 http://localhost:5173）
-npm run dev:frontend
-```
-
-### Windows 用户
-
-也可以使用项目提供的批处理脚本：
-
-1. 进入 `scripts` 目录
-2. 双击运行 `start-windows.bat`
-3. 浏览器访问 http://localhost:3001
-
-> 💡 更多 Windows 使用详情请查看：[Windows使用指南](./docs/WINDOWS-GUIDE.md)
-
-### 传统分步启动
+Two terminals:
 
 ```bash
-# 后端
-cd backend && npm install && npm start
-
-# 前端（开发模式，http://localhost:5173）
-cd frontend && npm install && npm run dev
+npm run dev:backend   # terminal 1 — backend
+npm run dev:frontend  # terminal 2 — Vite HMR at http://localhost:5173
 ```
 
-## 📦 打包部署
+### Windows convenience scripts
 
-### Windows平台打包（推荐）
+`scripts/start-windows.bat` and `scripts/create-release.bat` provide one-click
+launch/packaging. See [`docs/WINDOWS-GUIDE.md`](docs/WINDOWS-GUIDE.md).
 
-Windows用户可以使用自动化脚本一键打包：
+## Configuration
 
-```cmd
-# 进入 scripts 目录
-cd scripts
+The app works with zero configuration. The following environment variables are
+optional:
 
-# 双击运行 create-release.bat
-# 或在命令行执行
-create-release.bat
-```
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3001` | HTTP port for API + UI |
+| `NETCONF_ENC_KEY` | machine-derived | Key for encrypting stored credentials. Set explicitly for portable installs. |
+| `YANG_GEN_ENABLED` | `true` | Set `false` to disable the YANG plugin entirely |
+| `YANG_GEN_PYTHON` | auto-detect | Python executable path (`python` / `python3` / `py`) |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` (rel. backend) | YANG models root; `devices/<id>/` subdirs are per-device overlays |
 
-这将自动完成以下步骤：
-- 检查环境和依赖
-- 构建前端
-- 打包成exe文件
-- 组装完整的发布包
-- 创建压缩包（如支持）
+## YANG plugin (optional)
 
-发布包将生成在 `release/` 目录中。
+An optional, schema-driven plugin built on the sibling
+[`yang-xml-gen`](../yang-xml-gen) project. **Lazy-loaded**: the main service
+starts fine without Python; `/api/yanggen/*` returns 503 with an install hint
+until the dependency is present.
 
-### 打包成可执行文件
+- **Forward generation** — pick a YANG module + root node → fill data → emit
+  `edit-config` / `get-config` / `get` / `rpc` / bare XML. For `get-config`/`get`
+  the template skeleton is injected into the filter editor so you can trim the
+  subtree directly.
+- **Reverse parsing** — parse `<rpc-reply>` or config fragments back to JSON.
+- **Inline validation** — YANG type constraints are checked pre-send; violations
+  surface as non-blocking warnings (the device is the final authority).
+- **Device model import** — pull YANG schemas from a live device via RFC 6022
+  `<get-schema>`; files land in `models/devices/<id>/` per-device overlays.
+- **View & download** — a dedicated "YANG Models" page lists a device's model
+  files, previews file content in Monaco, and downloads them individually or as
+  a ZIP.
+- **Searchable dropdowns** — filter modules/roots by substring when the model set
+  is large.
 
-#### 安装打包依赖
+### Install
 
 ```bash
-cd backend
-npm install
+python --version                 # needs 3.10+
+cd ../yang-xml-gen
+pip install -e .                 # editable install
 ```
 
-#### 构建前端并打包
+Then run `npm start` as usual — no extra config needed.
+
+### Verify
 
 ```bash
-# 在项目根目录
-npm run package
+curl http://localhost:3001/api/yanggen/status
+# {"enabled":true,"ready":false,"moduleCount":102,...}
 ```
 
-或者针对特定平台：
+`ready: false` is normal — the worker starts lazily on the first
+`/api/yanggen/modules` call.
+
+### FAQ
+
+- **`/api/yanggen/*` returns 503** — Python or `yang-xml-gen` not installed. Run
+  the install steps above.
+- **`moduleCount: 0`** — models dir not found. Check `YANG_GEN_MODELS_DIR`.
+- **First call is slow (seconds)** — the worker parses all YANG models once, then
+  stays resident. Subsequent calls are millisecond-level.
+- **Generated XML carries an `nc:` prefix — can I send it?** Yes. The send
+  pipeline strips NETCONF base-namespace prefixes automatically.
+- **"Fetch from device" didn't update the module list** — imported files land in
+  `models/devices/<id>/`; the worker needs a restart to re-read disk. Restart the
+  backend, or trigger a lazy restart by calling any yanggen endpoint.
+
+## Docker deployment
+
+### Build
+
+Build context is the **repo root** (the Dockerfile `COPY`s `yang-xml-gen`):
 
 ```bash
-# Windows
-npm run package:win
-
-# Linux
-npm run package:linux
-
-# macOS
-npm run package:mac
+# from repo root
+docker build -f netconfSub/Dockerfile -t netconf-tool:latest .
 ```
 
-打包后的文件将生成在 `dist/` 目录下。
-
-#### 使用打包后的应用
-
-1. 进入 `dist/` 目录
-2. 确保 `dist/` 文件夹下有 `dist/` 子文件夹（包含前端构建文件）
-3. 运行对应的可执行文件：
-   - Windows: `netconf-tool.exe`
-   - Linux: `./netconf-tool`
-   - macOS: `./netconf-tool`
-
-> 💡 **Windows用户特别说明：** 建议使用 `scripts/` 目录下的 `create-release.bat` 脚本来创建完整的发布包，这样会包含启动脚本和文档，使用更方便。
-
-### Docker部署
-
-#### 构建Docker镜像
+### Run
 
 ```bash
-npm run docker:build
+docker run -d -p 3001:3001 --name netconf-tool netconf-tool:latest
 ```
 
-或者手动构建：
-
-```bash
-docker build -t netconf-tool .
-```
-
-#### 运行Docker容器
-
-```bash
-npm run docker:run
-```
-
-或者手动运行：
-
-```bash
-docker run -d -p 3001:3001 --name netconf-tool netconf-tool
-```
-
-#### 使用Docker Compose
+Or with Docker Compose:
 
 ```bash
 docker-compose up -d
 ```
 
-## 🧩 YANG 插件（可选）
+The image runs as a non-root user, exposes `3001`, and includes a healthcheck
+against `/health`. Python + `yang-xml-gen` are baked in, so the YANG plugin is
+ready out of the box (set `YANG_GEN_MODELS_DIR` if you mount your own models).
 
-Netconf Tool 内置一个可选的 **YANG 模型驱动** 插件，基于同仓库的 [`yang-xml-gen`](../yang-xml-gen) 项目，让你不用手写 NETCONF XML：
+## Packaging as a standalone binary
 
-- **正向生成**：选 YANG 模型 + 根节点 → 填数据 → 自动生成 `edit-config` / `get-config` / `get` / `rpc` / 裸 XML；get-config/get 模式下模板骨架直接填入 filter 编辑器，便于裁剪选择子树
-- **反向解析**：把设备返回的 `<rpc-reply>` 或配置片段解析回 JSON
-- **内联校验**：发送前按 YANG 类型约束做预检，越界/类型不符会给出告警（非阻断）
-- **设备模型导入**：通过 RFC 6022 `<get-schema>` 从在线设备拉取 YANG 模型，按设备 ID 隔离存放到 `models/devices/<id>/` overlay 目录，与共享标准库（IETF/IANA）共存；同名模块以最新 revision 为准
-- **可搜索下拉**：模块/根节点列表支持输入子串快速筛选，适配上百个 YANG 模块的场景
-
-插件**默认启用但懒加载**：未安装 Python 依赖时主服务照常启动，只在调用 `/api/yanggen/*` 时返回 503 + 安装提示。
-
-### 安装
-
-插件需要一个能跑的 Python（3.8+）和同仓的 `yang-xml-gen`：
+Use the bundled `pkg` scripts (no Docker needed):
 
 ```bash
-# 1. 确保有 Python（Windows 可装官方 python.org 版本或用 py launcher）
-python --version
-
-# 2. 安装 yang-xml-gen（开发态，editable）
-cd ../yang-xml-gen
-pip install -e .
-# 若 pip 不在 PATH：python -m pip install -e .
+npm run package:win     # → dist/netconf-tool-win-x64.exe
+npm run package:linux   # → dist/netconf-tool-linux-x64
+npm run package:mac     # → dist/netconf-tool-macos-x64
+npm run package:all     # → all three
 ```
 
-装好后回 netconfSub 正常 `npm start` 即可，无需额外配置。
+Each script builds the frontend then bundles the backend with `pkg`. Output
+lands in `dist/`. For a fuller Windows release (with launcher scripts and docs),
+run `scripts/create-release.bat` instead.
 
-### 配置项
+## API reference
 
-下列环境变量可在启动前设置（都有默认值，通常不用动）：
+All routes are prefixed `/api`.
 
-| 变量 | 默认值 | 说明 |
+### Connections
+
+| Method | Path | Description |
 |---|---|---|
-| `YANG_GEN_ENABLED` | `true` | 设为 `false` 完全禁用插件 |
-| `YANG_GEN_PYTHON` | 自动探测 `python` / `python3` / `py` | Python 可执行路径 |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models`（相对 backend） | YANG 模型根目录；其下 `devices/<id>/` 子目录为按设备隔离的 overlay，由「设备模型导入」自动写入 |
+| POST | `/connections/add` | Add device credentials |
+| POST | `/connections/test` | Test a connection (not saved) |
+| POST | `/connections/:id/connect` | Establish connection |
+| POST | `/connections/:id/disconnect` | Disconnect |
+| GET | `/connections` | List all connections (password stripped) |
+| GET | `/connections/:id` | Connection detail |
+| PUT | `/connections/:id` | Update credentials |
+| DELETE | `/connections/:id` | Delete connection |
+| GET | `/connections/:id/status` | Connection status |
+| GET | `/connections/:id/status/detail` | Detailed status |
+| GET | `/connections/:id/heartbeat-history` | Heartbeat history |
+| POST | `/connections/cleanup` | Reap idle connections |
 
-### 验证
+### Messages
 
-启动后访问状态接口，应返回 `enabled: true` 且 `moduleCount > 0`：
+| Method | Path | Description |
+|---|---|---|
+| POST | `/messages/send` | Send a NETCONF RPC |
+| GET | `/messages/history` | Message history |
+| DELETE | `/messages/history` | Clear message history |
+| POST | `/messages/validate` | Validate XML format |
+| POST | `/messages/format` | Format XML |
 
-```bash
-curl http://localhost:3001/api/yanggen/status
-# {"enabled":true,"ready":false,"python":"python","modelsDir":"...","moduleCount":102,...}
-```
+### Notifications
 
-> `ready: false` 是正常的——worker 在首次调用 `/api/yanggen/modules` 时才会启动（懒加载）。调用一次后 `ready` 变 `true`。
+| Method | Path | Description |
+|---|---|---|
+| POST | `/notifications/subscribe` | Create subscription |
+| POST | `/notifications/unsubscribe` | Cancel subscription |
+| GET | `/notifications/history` | Notification history |
+| DELETE | `/notifications/history` | Clear notification history |
 
-前端用法：`Messages` 标签页点「从 YANG 生成」打开生成器面板；响应区/`Config` 标签页点「解析为 JSON」做反向解析。
+### YANG plugin (`/yanggen`)
 
-### 常见问题
+| Method | Path | Description |
+|---|---|---|
+| GET | `/yanggen/status` | Plugin status (no worker start) |
+| GET | `/yanggen/modules` | List loaded YANG modules |
+| GET | `/yanggen/roots?module=` | List module root nodes |
+| POST | `/yanggen/template` | Generate a data skeleton |
+| POST | `/yanggen/build` | Build NETCONF XML from data |
+| POST | `/yanggen/parse` | Parse XML → JSON (reply/fragment) |
+| POST | `/yanggen/validate` | YANG type-constraint validation |
+| POST | `/yanggen/import-from-device` | Fetch YANG schemas via `<get-schema>` |
+| POST | `/yanggen/import-with-config` | Fetch schemas with ad-hoc credentials |
+| GET | `/yanggen/device-models` | List a device's YANG model files |
+| GET | `/yanggen/device-models/file` | Read a single YANG file's text |
+| GET | `/yanggen/device-models/zip` | Download device models as a ZIP |
 
-- **`/api/yanggen/*` 返回 503**：未找到 Python 或未 `pip install -e ../yang-xml-gen`。按上面「安装」步骤装好。
-- **`moduleCount: 0`**：models 目录找不到。检查 `YANG_GEN_MODELS_DIR` 是否指向正确的目录，或保持默认（与 yang-xml-gen 同仓时通常不用设）。
-- **首次调用较慢（几秒）**：worker 启动时要解析全部 YANG 模型，只发生一次，之后常驻复用。
-- **生成器产出的 XML 带 `nc:` 前缀能直接发送吗**：能。发送管线会自动识别并剥离 NETCONF base 命名空间前缀（`<nc:rpc xmlns:nc="...">`），无需手动改写。手写的带前缀 XML 同样支持。
-- **「设备模型导入」后模块没更新**：导入按设备 ID 写入 `models/devices/<id>/`，需要重启插件 worker 才会重新加载 Loader（避免运行中替换 schema 导致不一致）。重启后端或调用一次会触发懒重启。
-- **模块/根节点太多找不到**：生成器面板的下拉框支持输入子串过滤，直接键入模块名关键字即可。
+### System
 
-## 📖 使用说明
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | Health check |
 
-### 1. 访问应用
-
-打开浏览器访问 `http://localhost:3001`
-
-### 2. 管理连接
-
-- 点击右上角的 `Manage Connections` 按钮
-- 添加新的Netconf设备连接（主机、端口、用户名、密码）
-- 查看连接的实时状态和心跳信息
-- 绿色表示连接正常，红色表示连接断开
-
-### 3. 发送Netconf消息
-
-- 在 `Messages` 标签页中选择一个连接
-- 编辑或输入Netconf XML消息（支持带 `nc:` 命名空间前缀的 `<rpc>`）
-- 点击 `Send Message` 发送
-- 查看响应和历史消息记录
-- 不想手写 XML？点「从 YANG 生成」用 YANG 模型驱动生成报文（需启用 YANG 插件，见上文）
-- 响应区点「解析为 JSON」可把设备返回的 `<rpc-reply>` 反向解析回结构化数据（需启用 YANG 插件）
-
-### 4. 订阅通知
-
-- 在 `Notifications` 标签页中选择一个连接
-- 点击 `Subscribe` 创建通知订阅
-- 实时接收设备推送的通知
-
-### 5. 查看配置
-
-- 在 `Config` 标签页中选择一个连接
-- 点击 `Refresh` 获取设备配置
-- 在编辑器中查看格式化的配置信息
-
-## 🏗️ 项目结构
+## Project structure
 
 ```
 netconfSub/
 ├── backend/
 │   ├── src/
 │   │   ├── core/
-│   │   │   ├── ConnectionManager.js      # 连接管理 / 心跳 / RPC 串行锁
-│   │   │   ├── MessageHandler.js         # 消息处理
-│   │   │   ├── NotificationManager.js    # 通知管理
-│   │   │   ├── DeviceStore.js            # 设备凭据持久化（磁盘）
-│   │   │   ├── xmlRpc.js                 # NETCONF XML 请求/响应序列化
-│   │   │   └── errors.js                 # 连接错误分类
-│   │   ├── plugins/
-│   │   │   └── yanggen/
-│   │   │       └── Client.js             # YANG 插件 Python worker 管理器
+│   │   │   ├── ConnectionManager.js      # connections, heartbeat, RPC serial lock
+│   │   │   ├── MessageHandler.js         # message handling
+│   │   │   ├── NotificationManager.js    # notification subscriptions
+│   │   │   ├── DeviceStore.js            # encrypted credential persistence
+│   │   │   ├── xmlRpc.js                 # NETCONF XML request/response serialization
+│   │   │   └── errors.js                 # connection error classification
+│   │   ├── plugins/yanggen/
+│   │   │   └── Client.js                 # YANG plugin Python worker manager
 │   │   └── routes/
-│   │       ├── connection.js             # 连接API
-│   │       ├── message.js                # 消息API
-│   │       ├── notification.js           # 通知API
-│   │       └── yanggen.js                # YANG 插件API（含设备模型导入）
-│   ├── index.js                          # 后端入口
-│   └── package.json
+│   │       ├── connection.js
+│   │       ├── message.js
+│   │       ├── notification.js
+│   │       └── yanggen.js                # YANG API (incl. device model import/view/zip)
+│   └── index.js                          # backend entry
 ├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx                # 顶栏（设备/主题/语言切换）
-│   │   │   ├── Sidebar.jsx
-│   │   │   ├── ConnectionManager.jsx
-│   │   │   ├── YangGeneratorModal.jsx    # YANG 生成器面板
-│   │   │   ├── SearchableSelect.jsx      # 可搜索下拉组件
-│   │   │   ├── HeartbeatHistoryModal.jsx # 心跳历史弹窗
-│   │   │   ├── Modal.jsx / Button.jsx / Card.jsx
-│   │   ├── pages/
-│   │   │   ├── HomePage.jsx
-│   │   │   ├── MessagePage.jsx
-│   │   │   ├── NotificationPage.jsx
-│   │   │   └── ConfigPage.jsx
-│   │   ├── i18n/
-│   │   │   └── translations.js           # 中英文文案表
-│   │   ├── utils/
-│   │   │   ├── yangApi.js                # YANG 插件 API 封装
-│   │   │   ├── monacoThemes.js           # 5 套主题注册
-│   │   │   ├── xmlFormat.js              # XML 格式化
-│   │   │   └── cn.js
-│   │   └── App.jsx
-│   └── package.json
-├── scripts/                              # Windows 启动 / 打包脚本 + 跨平台 start.js
-│   ├── start.js                          # npm start 入口：一键构建并启动
-│   └── sync-frontend.js                  # 同步前端产物到 backend/dist
-├── test/                                 # 端到端测试（Python + Postman）
-│   ├── test_*.py
-│   └── notification.postman_collection.json
-├── docs/                                 # 文档
-├── dist/                                 # 打包输出目录
-├── Dockerfile                            # Docker配置
-├── docker-compose.yml                    # Docker Compose配置
-├── package.json                          # 根目录配置
-└── README.md
+│   └── src/
+│       ├── components/                   # Navbar, Sidebar, ConnectionManager,
+│       │                                # YangGeneratorModal, SearchableSelect, ...
+│       ├── pages/                        # Home, Messages, Notifications, Config, YangModels
+│       ├── i18n/translations.js          # en/zh strings
+│       └── utils/                        # yangApi, monacoThemes, xmlFormat, ...
+├── scripts/                              # start.js, sync-frontend.js, Windows .bat
+├── test/                                 # e2e tests (Python + Postman) + screenshots
+├── docs/                                 # WINDOWS-GUIDE, GITHUB-ACTIONS, ...
+├── Dockerfile
+├── docker-compose.yml
+└── package.json
 ```
 
-## 🔌 API接口
+## Testing
 
-### 连接管理
-- `POST /api/connections/add` - 添加设备连接凭据
-- `POST /api/connections/test` - 测试连接（不保存）
-- `POST /api/connections/:id/connect` - 建立连接
-- `POST /api/connections/:id/disconnect` - 断开连接
-- `GET /api/connections` - 获取所有连接
-- `GET /api/connections/:id` - 获取连接信息
-- `PUT /api/connections/:id` - 更新连接凭据
-- `DELETE /api/connections/:id` - 删除连接
-- `GET /api/connections/:id/status` - 获取连接状态
-- `GET /api/connections/:id/status/detail` - 获取详细连接状态
-- `GET /api/connections/:id/heartbeat-history` - 获取心跳历史
-- `POST /api/connections/cleanup` - 清理闲置连接
-
-### 消息处理
-- `POST /api/messages/send` - 发送Netconf消息
-- `GET /api/messages/history` - 获取消息历史
-- `DELETE /api/messages/history` - 清理消息历史
-- `POST /api/messages/validate` - 验证消息格式
-- `POST /api/messages/format` - 格式化消息
-
-### 通知管理
-- `POST /api/notifications/subscribe` - 创建订阅
-- `POST /api/notifications/unsubscribe` - 取消订阅
-- `GET /api/notifications/history` - 获取通知历史
-- `DELETE /api/notifications/history` - 清理通知历史
-
-### YANG 插件（可选，需安装 yang-xml-gen）
-- `GET /api/yanggen/status` - 插件状态（不启动 worker）
-- `GET /api/yanggen/modules` - 列出可用 YANG 模块
-- `GET /api/yanggen/roots?module=` - 列出模块的根节点
-- `POST /api/yanggen/template` - 生成数据模板骨架
-- `POST /api/yanggen/build` - 根据数据生成 NETCONF XML
-- `POST /api/yanggen/parse` - 解析 XML 回 JSON（reply/fragment 两种模式）
-- `POST /api/yanggen/validate` - YANG 类型约束校验
-- `POST /api/yanggen/import-from-device` - 通过 `<get-schema>` 从在线设备拉取 YANG 模型到 `devices/<id>/` overlay
-- `POST /api/yanggen/import-with-config` - 用已有 YANG 配置文本导入模型
-
-### 系统
-- `GET /health` - 健康检查
-
-## 💓 心跳机制
-
-- 默认心跳间隔：30秒
-- 通过发送简单的Netconf请求检测连接健康
-- 实时更新连接状态（通过Socket.io广播）
-- 心跳历史可在「心跳历史」弹窗中查看时间线，定位断连时刻
-- **RPC 串行锁**：同一连接上的请求排队执行，避免并发 RPC 互相错乱回包；锁粒度为单连接，不同连接互不阻塞
-
-## 🎨 界面预览
-
-- **五套主题** - Dark / Light / Midnight / Nord / Solarized，运行时一键切换
-- **中英文双语** - 顶部语言切换，协议术语保留英文
-- **响应式布局** - 适配各种屏幕尺寸
-- **流畅动画** - 平滑的过渡和交互反馈
-- **实时更新** - WebSocket实时推送状态变化
-
-## 📝 开发说明
-
-### 前端开发
+End-to-end tests live in [`test/`](test/) (Python + Postman):
 
 ```bash
-cd frontend
-npm run dev
+cd test
+python -m pytest
 ```
 
-### 构建前端
+A Postman collection for the notification flow is at
+`test/notification.postman_collection.json`.
+
+Frontend lint:
 
 ```bash
-cd frontend
-npm run build
+cd frontend && npm run lint
 ```
 
-### 代码规范
+## Roadmap
 
-```bash
-cd frontend
-npm run lint
-```
+- **Candidate datastore workflow** — first-class UI for `<lock>` / `<commit>` /
+  `<discard-changes>` / `<validate>`, with a per-connection transaction state machine.
+- **`must` / `when` / `mandatory` validation** in the YANG plugin (currently only
+  single-leaf type constraints are checked).
+- **Observability** — export message/notification/heartbeat history to JSON/CSV;
+  alert thresholds on heartbeat failure rate.
+- **Frontend unit tests** (Vitest) for key components.
+- **Multi-device batch operations** — push one `edit-config` to many devices and
+  diff `get-config` results.
 
-## ⚠️ 注意事项
+## Contributing
 
-- 确保目标设备已启用Netconf服务
-- 确保网络连接通畅且防火墙允许相应端口
-- 妥善保管设备凭据，避免泄露
-- 生产环境建议修改默认端口和添加身份验证
-- 心跳间隔可根据网络状况调整
+Issues and pull requests are welcome. For non-trivial changes, please open an
+issue first to discuss what you'd like to change.
 
-## 🤝 贡献
+1. Fork the repo and create a feature branch.
+2. Run `npm run dev:frontend` + `npm run dev:backend` for local development.
+3. Ensure `cd frontend && npm run lint` passes.
+4. Open a PR describing the change and its motivation.
 
-欢迎提交Issue和Pull Request！
+## License
 
-## 📄 许可证
-
-MIT License
+[MIT](LICENSE) — Copyright (c) 2026 qinjh.

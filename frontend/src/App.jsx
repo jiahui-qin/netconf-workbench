@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage';
 import MessagePage from './pages/MessagePage';
 import NotificationPage from './pages/NotificationPage';
 import ConfigPage from './pages/ConfigPage';
+import YangModelsPage from './pages/YangModelsPage';
 import ConnectionManager from './components/ConnectionManager';
 
 function App() {
@@ -29,6 +30,8 @@ function App() {
         return <NotificationPage selectedDeviceId={selectedDeviceId} />;
       case 'config':
         return <ConfigPage selectedDeviceId={selectedDeviceId} />;
+      case 'yang-models':
+        return <YangModelsPage selectedDeviceId={selectedDeviceId} />;
       default:
         return <MessagePage selectedDeviceId={selectedDeviceId} />;
     }

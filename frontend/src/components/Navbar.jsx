@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { useI18n } from '../context/I18nContext';
 import {
-  ArrowRight, Home, MessageSquare, Bell, Settings, Plus,
+  ArrowRight, Home, MessageSquare, Bell, Settings, Plus, Boxes,
   Palette, Check, ChevronDown, Languages,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -23,6 +23,7 @@ const Navbar = ({ activeTab, setActiveTab, setShowConnectionManager }) => {
     { id: 'messages', labelKey: 'nav.messages', Icon: MessageSquare },
     { id: 'notifications', labelKey: 'nav.notifications', Icon: Bell },
     { id: 'config', labelKey: 'nav.config', Icon: Settings },
+    { id: 'yang-models', labelKey: 'nav.yangModels', Icon: Boxes },
   ];
 
   // 点外面关闭主题/语言下拉

@@ -17,9 +17,13 @@
  */
 
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const client = require('../plugins/yanggen/Client');
 const connectionManager = require('../core/ConnectionManager');
+
+const MODELS_DIR = client.MODELS_DIR;
 
 // 把 worker 调用结果映射成 HTTP 响应。业务 handler 把方法名与请求体
 // 传进来，这里统一处理成功/失败两种分支。
@@ -180,6 +184,154 @@ router.post('/import-with-config', async (req, res) => {
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
+});
+
+// ---- 设备 YANG 模型查看 / 下载 ----------------------------------------
+//
+// 从设备 <get-schema> 拉到的 YANG 文件已落盘到
+// <MODELS_DIR>/devices/<deviceId>/*.yang（见 ConnectionManager._fetchSchemasWithClient）。
+// 这里直接读磁盘做列表 / 单文件查看 / 打包 zip，不回设备拉，也不走 Python worker。
+// 「包含共享标准库」开关 = 同时纳入 <MODELS_DIR>/*.yang（IETF/IANA）。
+
+// 解析 module@rev.yang 文件名 → { name, revision }
+function parseYangFilename(filename) {
+  const base = filename.endsWith('.yang') ? filename.slice(0, -5) : filename;
+  const at = base.lastIndexOf('@');
+  if (at > 0) {
+    return { name: base.slice(0, at), revision: base.slice(at + 1) };
+  }
+  return { name: base, revision: '' };
+}
+
+// 列某目录下 *.yang，返回 { filename, name, revision, size, source }
+function scanYangDir(dir, source) {
+  if (!fs.existsSync(dir)) return [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const e of entries) {
+    if (!e.isFile()) continue;
+    if (!e.name.endsWith('.yang')) continue;
+    const { name, revision } = parseYangFilename(e.name);
+    let size = 0;
+    try {
+      size = fs.statSync(path.join(dir, e.name)).size;
+    } catch { /* ignore */ }
+    out.push({ filename: e.name, name, revision, size, source });
+  }
+  return out;
+}
+
+// 路径穿越校验：确保 resolved 在 base 目录之内
+function ensureWithin(base, sub) {
+  const resolved = path.resolve(base, sub);
+  const normalizedBase = path.resolve(base);
+  if (resolved !== normalizedBase && !resolved.startsWith(normalizedBase + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
+// 列出某已连接设备的 YANG 模型文件
+//   ?connectionId=<id>&includeShared=true|false
+// 设备目录不存在 → { data: [], imported: false }，前端据此显示「未导入」空态。
+router.get('/device-models', (req, res) => {
+  const { connectionId } = req.query;
+  const includeShared = String(req.query.includeShared) === 'true';
+  if (!connectionId) {
+    return res.status(400).json({ error: 'connectionId 必填' });
+  }
+  // deviceId 来自用户登记的设备 id，但这里只当目录名用；做穿越校验
+  const deviceDir = ensureWithin(MODELS_DIR, path.join('devices', connectionId));
+  if (!deviceDir) {
+    return res.status(400).json({ error: '非法 connectionId' });
+  }
+  const deviceFiles = scanYangDir(deviceDir, 'device');
+  const imported = deviceFiles.length > 0 || fs.existsSync(deviceDir);
+  let data = deviceFiles;
+  if (includeShared) {
+    const sharedFiles = scanYangDir(MODELS_DIR, 'shared');
+    // 同名优先 device 来源（已在前）；shared 仅补充 device 没有的
+    const seen = new Set(deviceFiles.map((f) => f.name));
+    for (const f of sharedFiles) {
+      if (!seen.has(f.name)) data.push(f);
+    }
+  }
+  res.json({ data, imported });
+});
+
+// 读单个 YANG 文件文本（前端 Monaco 只读展示）
+//   ?connectionId=<id>&filename=<name>&source=device|shared
+router.get('/device-models/file', (req, res) => {
+  const { connectionId, filename, source } = req.query;
+  if (!connectionId || !filename) {
+    return res.status(400).json({ error: 'connectionId 和 filename 必填' });
+  }
+  if (/\.\.|[\/\\]/.test(filename)) {
+    return res.status(400).json({ error: '非法 filename' });
+  }
+  let dir;
+  if (source === 'shared') {
+    dir = MODELS_DIR;
+  } else {
+    dir = ensureWithin(MODELS_DIR, path.join('devices', connectionId));
+    if (!dir) return res.status(400).json({ error: '非法 connectionId' });
+  }
+  const filePath = ensureWithin(dir, filename);
+  if (!filePath || !fs.existsSync(filePath)) {
+    return res.status(404).json({ error: '文件不存在' });
+  }
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  fs.createReadStream(filePath).pipe(res);
+});
+
+// 打包某设备 YANG 模型为 zip 下载
+//   ?connectionId=<id>&includeShared=true|false
+router.get('/device-models/zip', async (req, res) => {
+  const { connectionId } = req.query;
+  const includeShared = String(req.query.includeShared) === 'true';
+  if (!connectionId) {
+    return res.status(400).json({ error: 'connectionId 必填' });
+  }
+  const deviceDir = ensureWithin(MODELS_DIR, path.join('devices', connectionId));
+  if (!deviceDir) {
+    return res.status(400).json({ error: '非法 connectionId' });
+  }
+  const hasDevice = fs.existsSync(deviceDir) && fs.readdirSync(deviceDir).some((n) => n.endsWith('.yang'));
+  const sharedDir = MODELS_DIR;
+  const hasShared = includeShared && fs.existsSync(sharedDir) &&
+    fs.readdirSync(sharedDir, { withFileTypes: true }).some((e) => e.isFile() && e.name.endsWith('.yang'));
+  if (!hasDevice && !hasShared) {
+    return res.status(404).json({ error: '无可打包的 YANG 文件，请先从设备导入' });
+  }
+  let archiver;
+  try {
+    archiver = require('archiver');
+  } catch {
+    return res.status(500).json({ error: 'archiver 依赖未安装，后端无法打包 zip' });
+  }
+  res.set('Content-Type', 'application/zip');
+  res.set('Content-Disposition', `attachment; filename="yang-models-${connectionId}.zip"`);
+  const archive = archiver('zip', { zlib: { level: 6 } });
+  archive.on('error', (err) => {
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  });
+  archive.pipe(res);
+  if (hasDevice) {
+    archive.directory(deviceDir, connectionId);
+  }
+  if (hasShared) {
+    // 共享库放进 shared/ 子目录，且排除 devices/ 子目录避免把所有设备都打进去
+    archive.directory(sharedDir, 'shared', (entry) => {
+      if (entry.type === 'directory' && entry.name === 'devices') return false;
+      return entry;
+    });
+  }
+  archive.finalize();
 });
 
 module.exports = router;

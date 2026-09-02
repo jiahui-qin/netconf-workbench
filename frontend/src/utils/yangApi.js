@@ -141,6 +141,43 @@ export async function importWithConfig(config, progressKey) {
   }
 }
 
+// ---- 设备 YANG 模型查看 / 下载 ----------------------------------------
+// 文件已落盘到 <MODELS_DIR>/devices/<connectionId>/*.yang，后端直接读磁盘，
+// 不回设备拉也不走 Python worker。includeShared=true 时并入根目录的 IETF/IANA 共享库。
+
+// 列出某已连接设备的 YANG 模型文件。
+// 返回 { data: [{filename, name, revision, size, source}], imported: bool }
+export async function listDeviceModels(connectionId, includeShared) {
+  try {
+    const res = await axios.get(`${BASE}/device-models`, {
+      params: { connectionId, includeShared: includeShared ? 'true' : 'false' },
+    });
+    return { data: res.data.data || [], imported: !!res.data.imported };
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
+// 读单个 YANG 文件文本（供 Monaco 只读展示）。
+// source: 'device' | 'shared'
+export async function getDeviceModelFile(connectionId, filename, source) {
+  try {
+    const res = await axios.get(`${BASE}/device-models/file`, {
+      params: { connectionId, filename, source },
+      responseType: 'text',
+    });
+    return res.data;
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
+// 拼 zip 下载 URL（供 <a download> 直接触发，不走 axios）。
+export function deviceModelsZipUrl(connectionId, includeShared) {
+  const q = new URLSearchParams({ connectionId, includeShared: includeShared ? 'true' : 'false' });
+  return `${BASE}/device-models/zip?${q.toString()}`;
+}
+
 export default {
   getStatus,
   getModules,
@@ -151,5 +188,8 @@ export default {
   validate,
   inferParseMode,
   importFromDevice,
-  importWithConfig
+  importWithConfig,
+  listDeviceModels,
+  getDeviceModelFile,
+  deviceModelsZipUrl
 };

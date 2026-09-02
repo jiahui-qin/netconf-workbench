@@ -19,9 +19,13 @@
     "test:lock": "node test/rpc-lock.test.js",
     "test:sub": "node test/subscription-lock.test.js"
   },
-  "keywords": ["netconf", "network", "management"],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "netconf",
+    "network",
+    "management"
+  ],
+  "author": "qinjh",
+  "license": "MIT",
   "type": "commonjs",
   "bin": "index.js",
   "pkg": {
@@ -41,6 +45,7 @@
     }
   },
   "dependencies": {
+    "archiver": "^7.0.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
