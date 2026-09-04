@@ -1184,21 +1184,20 @@ class ConnectionManager {
       .sort((a, b) => a.identifier.localeCompare(b.identifier));
 
     // 第 3 步：与本地 models 目录比对
-    // 同时扫描 base 根目录和设备 overlay 目录，避免重复拉取
-    // base 里已有的标准模块（如 ietf-inet-types）不需要再从设备拉。
-    const local = ConnectionManager._scanLocalModels(modelsBaseDir, modelsDir);
+    // 扫描设备 overlay 目录，确定哪些需要拉取。
+    // 不因"本地已有同名模块"就跳过——设备可能有版本相同但内容不同的私有 fork，
+    // 仍需拉取并落到 devices/<id>/ overlay（loader 在 revision 相同时优先选 device 的）。
+    const deviceLocal = ConnectionManager._scanLocalModels(modelsDir, modelsDir);
     const toFetch = [];
     let skipped = 0;
     for (const c of candidates) {
-      const localRevs = local.get(c.identifier);
-      if (localRevs && localRevs.size > 0) {
-        // 本地已有该模块。若设备给的 version 在本地已存在则跳过；
-        // version 为空则保守跳过（无法判断）。
-        if (!c.version || localRevs.has(c.version)) {
-          skipped += 1;
-          continue;
-        }
-        // 本地有该模块但没有这个 revision —— 仍拉取（更新/补充）
+      // 仅当该 revision 已在本设备的 overlay 目录里存在时才跳过
+      // （避免重复拉取已落盘的同版本文件）。根目录有但本设备 overlay 没有
+      // 的不跳过——要拉下来覆盖到 device overlay。
+      const deviceRevs = deviceLocal.get(c.identifier);
+      if (deviceRevs && deviceRevs.size > 0 && (!c.version || deviceRevs.has(c.version))) {
+        skipped += 1;
+        continue;
       }
       toFetch.push(c);
     }
