@@ -289,6 +289,95 @@ router.get('/device-models/file', (req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
+// 在某设备模型目录或共享库里全文检索关键词。
+//   ?connectionId=<id>&scope=device|shared&q=<keyword>&limit=200
+// scope=device → <MODELS_DIR>/devices/<connectionId>/*.yang
+// scope=shared → <MODELS_DIR>/*.yang（排除 devices/ 子目录，避免混入设备 overlay）
+// 逐文件按行扫，大小写不敏感子串匹配，返回每个命中行 {filename, source, name, revision, line, text}。
+// 单文件命中与总命中都封顶，避免巨型文件刷屏。
+router.get('/device-models/search', (req, res) => {
+  const { connectionId, scope, q } = req.query;
+  const limit = Math.min(parseInt(req.query.limit, 10) || 200, 1000);
+  if (!connectionId) {
+    return res.status(400).json({ error: 'connectionId 必填' });
+  }
+  if (scope !== 'device' && scope !== 'shared') {
+    return res.status(400).json({ error: 'scope 必须为 device 或 shared' });
+  }
+  const keyword = typeof q === 'string' ? q.trim() : '';
+  if (!keyword) {
+    return res.json({ data: [], truncated: false });
+  }
+  if (keyword.length > 200) {
+    return res.status(400).json({ error: '关键词过长（上限 200 字符）' });
+  }
+
+  // 选定搜索目录
+  let dir;
+  if (scope === 'shared') {
+    dir = MODELS_DIR;
+  } else {
+    dir = ensureWithin(MODELS_DIR, path.join('devices', connectionId));
+    if (!dir) return res.status(400).json({ error: '非法 connectionId' });
+  }
+  if (!fs.existsSync(dir)) {
+    return res.json({ data: [], truncated: false });
+  }
+
+  // 列出要搜的 .yang 文件
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return res.json({ data: [], truncated: false });
+  }
+  const files = entries.filter((e) => e.isFile() && e.name.endsWith('.yang')).map((e) => e.name);
+  if (scope === 'shared') {
+    // 共享库目录里若混入了 devices/ 子目录里的文件名（不会，因为只列 isFile），
+    // 这里无需额外排除；readdirSync withFileTypes 已只取文件。
+  }
+
+  const lower = keyword.toLowerCase();
+  const PER_FILE_CAP = 200; // 单文件最多收集 200 个命中行
+  const results = [];
+  let truncated = false;
+
+  outer:
+  for (const filename of files) {
+    const filePath = ensureWithin(dir, filename);
+    if (!filePath) continue;
+    let text;
+    try {
+      text = fs.readFileSync(filePath, 'utf8');
+    } catch {
+      continue;
+    }
+    const { name, revision } = parseYangFilename(filename);
+    const lines = text.split('\n');
+    let fileHits = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].toLowerCase().includes(lower)) {
+        results.push({
+          filename,
+          source: scope === 'device' ? 'device' : 'shared',
+          name,
+          revision,
+          line: i + 1,
+          text: lines[i],
+        });
+        fileHits += 1;
+        if (results.length >= limit) {
+          truncated = true;
+          break outer;
+        }
+        if (fileHits >= PER_FILE_CAP) break; // 单文件封顶，跳到下一个文件
+      }
+    }
+  }
+
+  res.json({ data: results, truncated });
+});
+
 // 打包某设备 YANG 模型为 zip 下载
 //   ?connectionId=<id>&includeShared=true|false
 router.get('/device-models/zip', async (req, res) => {

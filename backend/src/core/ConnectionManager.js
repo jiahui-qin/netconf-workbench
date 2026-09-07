@@ -101,7 +101,7 @@ class ConnectionManager {
     console.log(`ConnectionManager: restored ${persisted.length} persisted device(s)`);
   }
 
-  // 将当前所有设备配置持久化（凭据加密后落盘）
+  // 将当前所有设备配置持久化（明文落盘）
   persistDevices() {
     const devices = Array.from(this.connections.values()).map((d) => ({
       id: d.id,
@@ -987,32 +987,6 @@ class ConnectionManager {
     return out;
   }
 
-  // 扫描 models 目录（可传多个），返回 Map<moduleName, Set<revision>>。
-  // 文件名格式 module@YYYY-MM-DD.yang（与 loader._pick_latest 一致）。
-  // 传多个目录时合并索引——用于同时比对 base 目录和设备 overlay 目录。
-  static _scanLocalModels(...dirs) {
-    const have = new Map();
-    const re = /^(.+)@(\d{4}-\d{2}-\d{2})\.yang$/;
-    for (const dir of dirs) {
-      if (!dir) continue;
-      let files;
-      try {
-        files = fs.readdirSync(dir);
-      } catch (e) {
-        continue;
-      }
-      for (const f of files) {
-        const m = re.exec(f);
-        if (!m) continue;
-        const name = m[1];
-        const rev = m[2];
-        if (!have.has(name)) have.set(name, new Set());
-        have.get(name).add(rev);
-      }
-    }
-    return have;
-  }
-
   // 从 <get-schema> 响应里取 YANG 文本。
   // 响应结构：{ 'rpc-reply': { data: { _: '<yang text>' } } }
   // 设备可能用 CDATA（xml2js → _）或转义文本。data 里若有子元素则不是纯文本，
@@ -1183,36 +1157,24 @@ class ConnectionManager {
       .map(([identifier, info]) => ({ identifier, version: info.version, namespace: info.namespace }))
       .sort((a, b) => a.identifier.localeCompare(b.identifier));
 
-    // 第 3 步：与本地 models 目录比对
-    // 扫描设备 overlay 目录，确定哪些需要拉取。
-    // 不因"本地已有同名模块"就跳过——设备可能有版本相同但内容不同的私有 fork，
-    // 仍需拉取并落到 devices/<id>/ overlay（loader 在 revision 相同时优先选 device 的）。
-    const deviceLocal = ConnectionManager._scanLocalModels(modelsDir, modelsDir);
-    const toFetch = [];
-    let skipped = 0;
-    for (const c of candidates) {
-      // 仅当该 revision 已在本设备的 overlay 目录里存在时才跳过
-      // （避免重复拉取已落盘的同版本文件）。根目录有但本设备 overlay 没有
-      // 的不跳过——要拉下来覆盖到 device overlay。
-      const deviceRevs = deviceLocal.get(c.identifier);
-      if (deviceRevs && deviceRevs.size > 0 && (!c.version || deviceRevs.has(c.version))) {
-        skipped += 1;
-        continue;
-      }
-      toFetch.push(c);
-    }
-
+    // 第 3 步：全量覆盖拉取
+    // 每次都把设备上列出的所有 YANG 模型重新拉下来覆盖落盘，不因"本地已有
+    // 同 revision"就跳过——设备可能升级了内容相同 revision 的私有 fork，
+    // 增量跳过会让更新永远拉不到。代价是每次全量拉取稍慢，但对内网工具可接受。
+    const toFetch = candidates;
+    const skipped = 0;
     const total = toFetch.length;
+
     onProgress({
       phase: 'list',
-      message: `设备共 ${candidates.length} 个 YANG 模型，本地已有 ${skipped} 个，待拉取 ${total} 个`,
+      message: `设备共 ${candidates.length} 个 YANG 模型，全部重新拉取并覆盖本地`,
       total,
       skipped,
       candidates: candidates.length,
     });
 
     if (total === 0) {
-      onProgress({ phase: 'done', message: `没有需要拉取的模型（本地已覆盖 ${candidates.length} 个）`, fetched: 0, skipped, total: 0 });
+      onProgress({ phase: 'done', message: `设备未返回任何需要拉取的模型`, fetched: 0, skipped, total: 0 });
       return { fetched: 0, skipped, total: 0, candidates: candidates.length };
     }
 

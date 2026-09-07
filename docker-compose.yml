@@ -1,16 +1,34 @@
-version: '3.8'
+# docker-compose 部署 netconf-tool
+#
+# 持久化两份东西到宿主机，容器重建/升级后设备列表与设备私有 YANG 模型都不丢：
+#
+#   ./data                     -> /app/data           devices.json（明文设备凭据）
+#   ./yang-models-devices      -> /yang-xml-gen/models/devices   按设备隔离的 YANG 模型 overlay
+#                                                          （共享 IETF/IANA 库随镜像，不挂出来）
+#
+# 设备密码明文存储，请确保宿主机上 ./data 目录的访问权限可控。
+#
+# 启动：docker-compose up -d
 
 services:
   netconf-tool:
     build:
       context: ..
       dockerfile: netconfSub/Dockerfile
+    image: registry.example.com:8080/library/netconf-tool:latest
     container_name: netconf-tool
     ports:
       - "3001:3001"
     environment:
       - NODE_ENV=production
       - PORT=3001
+      - NETCONF_DATA_DIR=/app/data
+      - YANG_GEN_MODELS_DIR=/yang-xml-gen/models
+    volumes:
+      # 设备凭据持久化（devices.json，明文）
+      - ./data:/app/data
+      # 设备私有 YANG 模型 overlay 持久化（models/devices/<id>/）
+      - ./yang-models-devices:/yang-xml-gen/models/devices
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001/health"]

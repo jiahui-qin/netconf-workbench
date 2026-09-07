@@ -28,8 +28,10 @@ RUN cd frontend && npm run build && \
 # ---- Stage 2: Production image with Node.js + Python ----
 FROM registry.example.com:8080/library/node:20-alpine AS production
 
-# Install Python 3 + pip (for yang-xml-gen worker)
-RUN apk add --no-cache python3 py3-pip
+# Install Python 3 + pip (for yang-xml-gen worker) and su-exec (privilege drop
+# in docker-entrypoint.sh: fix bind-mounted host dirs as root, then run app
+# as non-root netconf).
+RUN apk add --no-cache python3 py3-pip su-exec
 
 # Copy yang-xml-gen Python project and install it
 COPY yang-xml-gen /yang-xml-gen
@@ -43,22 +45,32 @@ COPY --from=builder /app/backend ./
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S netconf -u 1001
 
-# Fix ownership: app dir + yang-xml-gen (including models, writable for fetched schemas)
+# Fix ownership of in-image copies (app + shared IETF/IANA model library).
+# Bind-mounted host dirs are re-owned by docker-entrypoint.sh at start time.
 RUN chown -R netconf:nodejs /app && \
     chown -R netconf:nodejs /yang-xml-gen
 
-# Models directory (also writable for dynamic YANG schema fetching)
+# Models directory (writable for dynamic YANG schema fetching).
 # The Node.js Client.js resolves this path as:
 #   __dirname (/app/src/plugins/yanggen/) up 5 levels -> /
 #   then /yang-xml-gen/models
+# docker-compose bind-mounts ./yang-models-devices -> /yang-xml-gen/models/devices
+# so per-device overlays survive container recreation; the shared standard library
+# stays in the image.
 ENV YANG_GEN_MODELS_DIR=/yang-xml-gen/models
 
-# Switch to non-root user
-USER netconf
+# Persistent data dir (devices.json). docker-compose bind-mounts a host dir here.
+ENV NETCONF_DATA_DIR=/app/data
+
+# Entrypoint: fix ownership of bind mounts as root, then drop to netconf.
+COPY netconfSub/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# No USER directive here — the entrypoint drops privileges after chown'ing mounts.
 
 EXPOSE 3001
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD wget --spider http://localhost:3001/health || exit 1
 
-CMD ["node", "index.js"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -53,5 +53,9 @@ HELP.md
 backend/data/
 **/data/devices.json
 
+# docker-compose bind-mount dirs (runtime-persisted data, not source)
+/data/
+/yang-models-devices/
+
 # ZCode agent workspace (plans, session state)
 .zcode/

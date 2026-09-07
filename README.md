@@ -35,7 +35,7 @@ schema-driven XML from YANG models — all from a single-page UI.
 ## Features
 
 - 📡 **Multi-connection management** — connect to several NETCONF devices at once;
-  test, reconnect, disconnect, and persist credentials (AES-256-GCM encrypted at rest).
+  test, reconnect, disconnect, and persist credentials (plaintext JSON on disk).
 - 💓 **Heartbeat monitoring** — periodic health probes with a viewable heartbeat
   history timeline; status broadcast in real time via Socket.io.
 - 💬 **NETCONF messaging** — send/receive XML RPCs with full history; per-connection
@@ -119,7 +119,7 @@ optional:
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3001` | HTTP port for API + UI |
-| `NETCONF_ENC_KEY` | machine-derived | Key for encrypting stored credentials. Set explicitly for portable installs. |
+| `NETCONF_DATA_DIR` | `backend/data` (dev) | Directory for the persisted `devices.json`. Point at a host-mounted volume in Docker/pkg deployments. |
 | `YANG_GEN_ENABLED` | `true` | Set `false` to disable the YANG plugin entirely |
 | `YANG_GEN_PYTHON` | auto-detect | Python executable path (`python` / `python3` / `py`) |
 | `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` (rel. backend) | YANG models root; `devices/<id>/` subdirs are per-device overlays |
@@ -294,7 +294,7 @@ netconfSub/
 │   │   │   ├── ConnectionManager.js      # connections, heartbeat, RPC serial lock
 │   │   │   ├── MessageHandler.js         # message handling
 │   │   │   ├── NotificationManager.js    # notification subscriptions
-│   │   │   ├── DeviceStore.js            # encrypted credential persistence
+│   │   │   ├── DeviceStore.js            # credential persistence (plaintext JSON)
 │   │   │   ├── xmlRpc.js                 # NETCONF XML request/response serialization
 │   │   │   └── errors.js                 # connection error classification
 │   │   ├── plugins/yanggen/

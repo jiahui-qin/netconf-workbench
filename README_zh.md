@@ -30,7 +30,7 @@
 
 ## 功能特性
 
-- 📡 **多连接管理** — 同时管理多台 NETCONF 设备；支持连接测试、重连/断开、凭据持久化（AES-256-GCM 加密落盘）
+- 📡 **多连接管理** — 同时管理多台 NETCONF 设备；支持连接测试、重连/断开、凭据持久化（明文 JSON 落盘）
 - 💓 **心跳监控** — 周期性健康探测，心跳历史时间线可查；状态经 Socket.io 实时广播
 - 💬 **NETCONF 报文** — 收发 XML RPC，完整历史可查；单连接 **RPC 串行锁** 避免并发 RPC 在共享 SSH 通道上回包错乱
 - 🔔 **实时通知** — 订阅设备通知（`create-subscription`），通知历史可查
@@ -89,7 +89,7 @@ npm run dev:frontend  # 终端 2 — Vite HMR，访问 http://localhost:5173
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PORT` | `3001` | HTTP 端口（API + UI） |
-| `NETCONF_ENC_KEY` | 机器派生 | 凭据加密密钥。可移植安装建议显式设置。 |
+| `NETCONF_DATA_DIR` | `backend/data`（开发） | `devices.json` 落盘目录。Docker/pkg 部署时指向宿主机挂载卷。 |
 | `YANG_GEN_ENABLED` | `true` | 设为 `false` 完全禁用 YANG 插件 |
 | `YANG_GEN_PYTHON` | 自动探测 | Python 可执行路径（`python`/`python3`/`py`） |
 | `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models`（相对 backend） | YANG 模型根目录；`devices/<id>/` 子目录为按设备隔离的 overlay |

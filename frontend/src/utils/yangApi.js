@@ -178,6 +178,20 @@ export function deviceModelsZipUrl(connectionId, includeShared) {
   return `${BASE}/device-models/zip?${q.toString()}`;
 }
 
+// 全文搜索某设备模型目录或共享库里的 YANG 文件内容。
+// scope: 'device' | 'shared'。返回 { data: [{filename, source, name, revision, line, text}], truncated }
+// 命中项的 line 是 1-based 行号，点击后前端 Monaco 跳到该行。
+export async function searchDeviceModels(connectionId, scope, q, limit) {
+  try {
+    const params = { connectionId, scope, q };
+    if (limit) params.limit = limit;
+    const res = await axios.get(`${BASE}/device-models/search`, { params });
+    return { data: res.data.data || [], truncated: !!res.data.truncated };
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
 export default {
   getStatus,
   getModules,
@@ -191,5 +205,6 @@ export default {
   importWithConfig,
   listDeviceModels,
   getDeviceModelFile,
-  deviceModelsZipUrl
+  deviceModelsZipUrl,
+  searchDeviceModels
 };

@@ -6,7 +6,7 @@ import { useI18n } from '../context/I18nContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 import * as yangApi from '../utils/yangApi';
 import {
-  Boxes, RefreshCw, Loader2, Download, Eye, AlertTriangle, X, Package, HardDriveDownload,
+  Boxes, RefreshCw, Loader2, Download, Eye, AlertTriangle, X, Package, HardDriveDownload, Search,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -38,10 +38,19 @@ const YangModelsPage = ({ selectedDeviceId }) => {
   const socketRef = useRef(null);
 
   // 查看弹窗
-  const [viewFile, setViewFile] = useState(null); // { filename, source }
+  const [viewFile, setViewFile] = useState(null); // { filename, source, gotoLine? }
   const [viewContent, setViewContent] = useState('');
   const [viewLoading, setViewLoading] = useState(false);
   const [viewError, setViewError] = useState('');
+  const editorRef = useRef(null); // Monaco editor 实例，用于跳转到指定行
+
+  // 全文搜索
+  const [searchScope, setSearchScope] = useState('device'); // 'device' | 'shared'
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchTruncated, setSearchTruncated] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   const loadModels = useCallback(async () => {
     if (!selectedDeviceId) return;
@@ -64,6 +73,13 @@ const YangModelsPage = ({ selectedDeviceId }) => {
   useEffect(() => {
     loadModels();
   }, [loadModels]);
+
+  // 切设备 / 切搜索范围 → 清空旧搜索结果（范围变了，旧命中不再适用）
+  useEffect(() => {
+    setSearchResults([]);
+    setSearchTruncated(false);
+    setSearchError('');
+  }, [selectedDeviceId, searchScope]);
 
   // socket 监听导入进度，按 connectionId = selectedDeviceId 过滤
   useEffect(() => {
@@ -147,6 +163,60 @@ const YangModelsPage = ({ selectedDeviceId }) => {
     }
   };
 
+  // 点击搜索命中项：打开该文件并跳到对应行
+  const handleSearchHitClick = async (hit) => {
+    await handleView({ filename: hit.filename, source: hit.source, gotoLine: hit.line });
+  };
+
+  // 执行全文搜索
+  const handleSearch = async (e) => {
+    e && e.preventDefault();
+    if (!selectedDeviceId) return;
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearchTruncated(false);
+      setSearchError('');
+      return;
+    }
+    setSearching(true);
+    setSearchError('');
+    try {
+      const { data, truncated } = await yangApi.searchDeviceModels(selectedDeviceId, searchScope, q);
+      setSearchResults(data);
+      setSearchTruncated(truncated);
+    } catch (err) {
+      setSearchError(err.message);
+      setSearchResults([]);
+      setSearchTruncated(false);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setSearchResults([]);
+    setSearchTruncated(false);
+    setSearchError('');
+  };
+
+  // Monaco 加载后存实例；若当前查看带 gotoLine，跳到该行
+  const handleEditorMount = (editor) => {
+    editorRef.current = editor;
+  };
+
+  // 内容加载完成且带 gotoLine → 跳到该行。Monaco onMount 只在挂载时触发一次，
+  // 而文件内容是异步拉取的，挂载时 viewContent 可能还是空串，所以靠这个 effect 兜底。
+  useEffect(() => {
+    if (editorRef.current && viewContent && viewFile && viewFile.gotoLine) {
+      const line = viewFile.gotoLine;
+      editorRef.current.revealLineInCenter(line);
+      editorRef.current.setPosition({ lineNumber: line, column: 1 });
+      editorRef.current.focus();
+    }
+  }, [viewContent, viewFile]);
+
   if (!selectedDeviceId) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -220,7 +290,96 @@ const YangModelsPage = ({ selectedDeviceId }) => {
             <span>{t('yangmodels.downloadZip')}</span>
           </button>
         </div>
+
+        {/* 全文搜索栏 */}
+        <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2 mt-3 p-3 bg-surface/40 rounded-xl border border-line-soft/50">
+          <div className="flex items-center gap-1.5">
+            <Search className="h-4 w-4 text-text-muted shrink-0" strokeWidth={2} />
+            <select
+              value={searchScope}
+              onChange={(e) => setSearchScope(e.target.value)}
+              className="bg-app border border-line rounded-lg px-2 py-2 text-sm text-text-soft outline-none focus:border-emerald-500"
+              title={t('yangmodels.searchScopeLabel')}
+            >
+              <option value="device">{t('yangmodels.searchScopeDevice')}</option>
+              <option value="shared">{t('yangmodels.searchScopeShared')}</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('yangmodels.searchPlaceholder')}
+            className="flex-1 min-w-[160px] bg-app border border-line rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-emerald-500"
+          />
+          <button type="submit" disabled={searching} className="btn btn-secondary btn-md">
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" strokeWidth={2.2} />}
+            <span>{t('yangmodels.search')}</span>
+          </button>
+          {searchResults.length > 0 || searchQuery ? (
+            <button type="button" onClick={clearSearch} className="btn btn-secondary btn-md">
+              <X className="h-4 w-4" strokeWidth={2.2} />
+              <span>{t('yangmodels.clearSearch')}</span>
+            </button>
+          ) : null}
+        </form>
       </div>
+
+      {/* 搜索结果面板 */}
+      {searchResults.length > 0 || searching || searchError || (searchQuery.trim() && !searching && searchResults.length === 0) ? (
+        <div className="mb-4 card p-4 max-h-[40vh] overflow-auto">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-1.5 h-5 rounded bg-gradient-to-b from-amber-500 to-orange-500"></div>
+            <h3 className="text-base font-semibold text-text-soft">
+              {t('yangmodels.searchResults')}
+              {searchResults.length > 0 && <span className="ml-2 text-text-muted text-sm">({searchResults.length})</span>}
+            </h3>
+          </div>
+          {searching ? (
+            <div className="flex items-center gap-2 text-text-muted text-sm py-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{t('yangmodels.searching')}</span>
+            </div>
+          ) : searchError ? (
+            <div className="flex items-start gap-2 text-red-400 text-sm py-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2} />
+              <span className="break-all">{searchError}</span>
+            </div>
+          ) : searchResults.length === 0 ? (
+            <p className="text-text-muted text-sm py-2">{t('yangmodels.searchEmpty')}</p>
+          ) : (
+            <>
+              {searchTruncated && (
+                <p className="text-amber-400 text-xs mb-2">{t('yangmodels.searchTruncated')}</p>
+              )}
+              <ul className="space-y-1">
+                {searchResults.map((hit, idx) => (
+                  <li key={`${hit.filename}-${hit.line}-${idx}`}>
+                    <button
+                      onClick={() => handleSearchHitClick(hit)}
+                      className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-elevated/40 transition-colors group"
+                    >
+                      <span
+                        className={cn(
+                          'px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 mt-0.5',
+                          hit.source === 'device'
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-blue-500/15 text-blue-400'
+                        )}
+                      >
+                        {hit.source === 'device' ? t('yangmodels.sourceDevice') : t('yangmodels.sourceShared')}
+                      </span>
+                      <span className="font-mono text-xs text-text-soft shrink-0">{hit.filename}</span>
+                      <span className="font-mono text-xs text-amber-400 shrink-0">:{hit.line}</span>
+                      <span className="font-mono text-xs text-text-muted truncate group-hover:text-text-soft">{hit.text.trim()}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
 
       {/* 导入进度条 */}
       {fetching && (
@@ -347,6 +506,9 @@ const YangModelsPage = ({ selectedDeviceId }) => {
               <div className="flex items-center gap-2 min-w-0">
                 <Eye className="h-5 w-5 text-emerald-400 shrink-0" strokeWidth={2.2} />
                 <span className="font-mono text-text-soft truncate">{viewFile.filename}</span>
+                {viewFile.gotoLine && (
+                  <span className="font-mono text-xs text-amber-400 shrink-0">:{viewFile.gotoLine}</span>
+                )}
                 <span
                   className={cn(
                     'px-2 py-0.5 rounded-full text-xs font-medium shrink-0',
@@ -389,6 +551,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
                   value={viewContent}
                   theme={monacoThemeId(theme)}
                   beforeMount={registerMonacoThemes}
+                  onMount={handleEditorMount}
                   options={{
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
