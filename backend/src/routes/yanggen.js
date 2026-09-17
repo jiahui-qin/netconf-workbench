@@ -99,6 +99,17 @@ router.get('/roots', async (req, res) => {
   await dispatch(res, 'roots', { module });
 });
 
+// 某模块的完整 schema 树（含递归 children），供前端可视化
+// 与 /roots 一样只取 module——worker 是进程级全局 schema 上下文，
+// module 名唯一确定 schema，无需 connectionId。
+router.get('/device-models/schema-tree', async (req, res) => {
+  const module = req.query.module;
+  if (!module) {
+    return res.status(400).json({ error: 'module 查询参数必填' });
+  }
+  await dispatch(res, 'schema_tree', { module });
+});
+
 // 生成骨架模板 JSON
 router.post('/template', async (req, res) => {
   const { module, root, include_state } = req.body || {};

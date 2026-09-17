@@ -49,6 +49,42 @@ const NotificationPage = ({ selectedDeviceId }) => {
     };
   }, []);
 
+  // 挂载时恢复订阅列表 + 通知历史。
+  // 由于 App.jsx 已让 NotificationPage 常驻挂载（切页只隐藏不卸载），
+  // 这里主要覆盖「页面首次加载 / 浏览器刷新」后重建状态的场景。
+  // 仅在已选中设备时拉取，避免无设备时发空请求。
+  useEffect(() => {
+    if (!selectedDeviceId) {
+      setSubscriptions([]);
+      setNotifications([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const [subsRes, histRes] = await Promise.all([
+          axios.get(`${API_URL}/api/notifications/subscriptions`, {
+            params: { connectionId: selectedDeviceId }
+          }),
+          axios.get(`${API_URL}/api/notifications/history`, {
+            params: { connectionId: selectedDeviceId, limit: 200 }
+          }),
+        ]);
+        if (cancelled) return;
+        setSubscriptions((subsRes.data || []).map(s => ({
+          id: s.id,
+          connectionId: s.connectionId,
+          xml: s.xml
+        })));
+        // 历史按时间倒序展示（后端 push 时已是新→旧，history 是旧→新）
+        setNotifications((histRes.data || []).slice().reverse());
+      } catch (error) {
+        console.error('Error restoring notification state:', error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedDeviceId]);
+
   const handleSubscribe = async () => {
     if (!selectedDeviceId) {
       alert(t('notification.selectDeviceAlert'));
@@ -253,7 +289,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
                     </div>
                   </div>
                   <div className="text-xs font-mono bg-app p-3 rounded-lg overflow-auto max-h-40 text-text-soft border border-line-soft/70">
-                    <pre>{JSON.stringify(notification.content, null, 2)}</pre>
+                    <pre>{notification.content}</pre>
                   </div>
                 </div>
               ))}

@@ -16,6 +16,8 @@ router.post('/subscribe', async (req, res) => {
     const result = await connectionManager.subscribeNotification(connectionId, message);
     // 订阅创建成功后立即挂载监听器，不再依赖周期性扫描
     notificationManager.attachListener(connectionId, result.subscriptionId);
+    // 登记订阅（保留原始 XML），前端切页/刷新后可经 GET /subscriptions 恢复列表
+    notificationManager.registerSubscription(connectionId, result.subscriptionId, message);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -31,6 +33,7 @@ router.post('/unsubscribe', async (req, res) => {
     }
     
     const result = await connectionManager.unsubscribeNotification(connectionId, subscriptionId);
+    notificationManager.unregisterSubscription(subscriptionId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -43,6 +46,28 @@ router.get('/history', (req, res) => {
     const { connectionId, limit } = req.query;
     const notifications = notificationManager.getNotifications(connectionId, parseInt(limit) || 50);
     res.json(notifications);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 列出活跃订阅
+// 前端 NotificationPage 挂载时拉一次，恢复切页/刷新前的订阅列表。
+// 服务端始终维护 connection.subscriptions（真实订阅状态）与
+// notificationManager.subscriptions（含原始 XML 的登记表），这里并集返回，
+// 并以服务端真实状态为准过滤掉已失效的登记项。
+router.get('/subscriptions', (req, res) => {
+  try {
+    const { connectionId } = req.query;
+    const registered = notificationManager.getSubscriptions(connectionId);
+    const connection = connectionId ? connectionManager.getConnection(connectionId) : null;
+    const liveIds = new Set(
+      connection && connection.subscriptions
+        ? Array.from(connection.subscriptions.keys())
+        : []
+    );
+    const result = registered.filter(s => !connectionId || liveIds.has(s.id));
+    res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

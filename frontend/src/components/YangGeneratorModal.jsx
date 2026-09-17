@@ -244,6 +244,7 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
       show={show}
       onClose={onClose}
       size="xl"
+      className="max-w-6xl"
       headerIcon={Sparkles}
       headerAccent="bg-gradient-to-br from-emerald-500 to-teal-600"
       header={
@@ -368,7 +369,7 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
             {!needsFilter && (
               <div>
                 <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.dataJson')}</label>
-                <div className="h-72 rounded-xl overflow-hidden border border-line/70">
+                <div className="h-[420px] rounded-xl overflow-hidden border border-line/70">
                   <Editor
                     height="100%"
                     defaultLanguage="json"
@@ -410,7 +411,7 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
                     >xpath</button>
                   </div>
                 </div>
-                <div className="h-60 rounded-xl overflow-hidden border border-line/70">
+                <div className="h-[360px] rounded-xl overflow-hidden border border-line/70">
                   <Editor
                     height="100%"
                     defaultLanguage={filterMode === 'subtree' ? 'json' : 'plaintext'}
@@ -446,7 +447,7 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center text-text-muted text-sm border border-dashed border-line-soft/70 rounded-xl h-72">
+              <div className="flex items-center justify-center text-text-muted text-sm border border-dashed border-line-soft/70 rounded-xl h-[420px]">
                 <span>{t('yanggen.noFilter')}</span>
               </div>
             )}
@@ -498,7 +499,7 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
 
           <div>
             <label className="block text-sm font-medium text-text-soft mb-2">{t('yanggen.generatedXml')}</label>
-            <div className="h-80 rounded-xl overflow-hidden border border-line/70">
+            <div className="h-[460px] rounded-xl overflow-hidden border border-line/70">
               <Editor
                 height="100%"
                 defaultLanguage="xml"

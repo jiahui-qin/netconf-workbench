@@ -9,12 +9,10 @@
 # 设备密码明文存储，请确保宿主机上 ./data 目录的访问权限可控。
 #
 # 启动：docker-compose up -d
+# 升级：docker-compose pull && docker-compose up -d
 
 services:
   netconf-tool:
-    build:
-      context: ..
-      dockerfile: netconfSub/Dockerfile
     image: registry.example.com:8080/library/netconf-tool:latest
     container_name: netconf-tool
     ports:

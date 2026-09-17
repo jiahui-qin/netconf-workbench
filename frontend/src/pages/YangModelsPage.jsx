@@ -6,9 +6,10 @@ import { useI18n } from '../context/I18nContext';
 import { monacoThemeId, registerMonacoThemes } from '../utils/monacoThemes';
 import * as yangApi from '../utils/yangApi';
 import {
-  Boxes, RefreshCw, Loader2, Download, Eye, AlertTriangle, X, Package, HardDriveDownload, Search,
+  Boxes, RefreshCw, Loader2, Download, Eye, AlertTriangle, X, Package, HardDriveDownload, Search, GitBranch,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
+import YangSchemaTreeModal from '../components/YangSchemaTreeModal';
 
 const formatBytes = (n) => {
   if (!n) return '0 B';
@@ -43,6 +44,12 @@ const YangModelsPage = ({ selectedDeviceId }) => {
   const [viewLoading, setViewLoading] = useState(false);
   const [viewError, setViewError] = useState('');
   const editorRef = useRef(null); // Monaco editor 实例，用于跳转到指定行
+
+  // schema 树可视化弹窗
+  const [treeModule, setTreeModule] = useState(null); // 正在可视化的模块名
+  const [treeData, setTreeData] = useState(null); // {module, tree}
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [treeError, setTreeError] = useState('');
 
   // 全文搜索
   const [searchScope, setSearchScope] = useState('device'); // 'device' | 'shared'
@@ -160,6 +167,22 @@ const YangModelsPage = ({ selectedDeviceId }) => {
       setViewError(e.message);
     } finally {
       setViewLoading(false);
+    }
+  };
+
+  // schema 树可视化：file.name 即模块名（module@rev.yang 解析后的 name）
+  const handleVisualize = async (file) => {
+    setTreeModule(file.name);
+    setTreeData(null);
+    setTreeError('');
+    setTreeLoading(true);
+    try {
+      const data = await yangApi.getSchemaTree(file.name);
+      setTreeData(data);
+    } catch (e) {
+      setTreeError(e.message);
+    } finally {
+      setTreeLoading(false);
     }
   };
 
@@ -482,6 +505,13 @@ const YangModelsPage = ({ selectedDeviceId }) => {
                           <Eye className="h-3.5 w-3.5" strokeWidth={2.2} />
                         </button>
                         <button
+                          onClick={() => handleVisualize(f)}
+                          className="btn btn-secondary btn-sm"
+                          title={t('yangmodels.visualize')}
+                        >
+                          <GitBranch className="h-3.5 w-3.5" strokeWidth={2.2} />
+                        </button>
+                        <button
                           onClick={() => handleDownloadSingle(f)}
                           className="btn btn-secondary btn-sm"
                           title={t('yangmodels.download')}
@@ -568,6 +598,16 @@ const YangModelsPage = ({ selectedDeviceId }) => {
           </div>
         </div>
       )}
+
+      {/* schema 树可视化弹窗 */}
+      <YangSchemaTreeModal
+        show={!!treeModule}
+        onClose={() => setTreeModule(null)}
+        module={treeModule}
+        treeData={treeData}
+        loading={treeLoading}
+        error={treeError}
+      />
     </div>
   );
 };

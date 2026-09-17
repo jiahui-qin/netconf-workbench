@@ -12,6 +12,40 @@ function getIo() {
 class NotificationManager {
   constructor() {
     this.notifications = [];
+    // 服务端登记的活跃订阅。key 为 subscriptionId，value 为
+    // { id, connectionId, xml, timestamp }。前端切页/刷新后可通过
+    // getSubscriptions 重新拉取，避免订阅「凭空消失」。
+    this.subscriptions = new Map();
+  }
+
+  /**
+   * 登记一个新建的订阅。subscribe 路由在订阅创建成功后调用。
+   * 保留原始 create-subscription XML，便于前端在切页/刷新后重建订阅列表。
+   */
+  registerSubscription(connectionId, subscriptionId, xml) {
+    this.subscriptions.set(subscriptionId, {
+      id: subscriptionId,
+      connectionId,
+      xml,
+      timestamp: new Date()
+    });
+  }
+
+  /**
+   * 注销订阅。unsubscribe 路由在取消成功后调用。
+   */
+  unregisterSubscription(subscriptionId) {
+    this.subscriptions.delete(subscriptionId);
+  }
+
+  /**
+   * 列出（按 connectionId 过滤的）活跃订阅。
+   * 前端 NotificationPage 挂载时拉一次，恢复切页/刷新前的订阅列表。
+   */
+  getSubscriptions(connectionId) {
+    const all = Array.from(this.subscriptions.values());
+    if (!connectionId) return all;
+    return all.filter(s => s.connectionId === connectionId);
   }
 
   /**
@@ -80,12 +114,35 @@ class NotificationManager {
   }
 
   // 处理接收到的通知
+  //
+  // netconf-client 的 sendXml 在每帧上同时携带原始 XML 和解析后的 JS 对象
+  // （见 netconf-client.js: replySubject.next({ xml: original, result: parsed })）。
+  // 前端要求通知返回结果保持 XML，因此这里优先取 frame.xml 作为 content；
+  // 若库未透传 xml（旧版本/异常帧），则用 xml2js 把 result 回建成 XML 兜底，
+  // 保证 content 始终是 XML 字符串而非 JS 对象。
   handleNotification(connectionId, subscriptionId, notification) {
+    let contentXml;
+    if (notification && typeof notification.xml === 'string') {
+      contentXml = notification.xml;
+    } else if (notification && notification.result && typeof notification.result === 'object') {
+      try {
+        const builder = new (require('xml2js').Builder)({
+          renderOpts: { pretty: true, indent: '  ', newline: '\n' },
+          headless: true
+        });
+        contentXml = builder.buildObject(notification.result);
+      } catch (e) {
+        contentXml = JSON.stringify(notification.result, null, 2);
+      }
+    } else {
+      contentXml = String(notification ?? '');
+    }
+
     const notificationData = {
       connectionId,
       subscriptionId,
       timestamp: new Date(),
-      content: notification
+      content: contentXml
     };
 
     // 存储通知

@@ -58,6 +58,18 @@ export async function getRoots(module) {
   }
 }
 
+// 某模块的完整 schema 树：{module, tree, warnings?}
+// tree 是递归 dict，每个节点含 name/kind/namespace/module_name/is_config/
+// keys/description/type/children。
+export async function getSchemaTree(module) {
+  try {
+    const res = await axios.get(`${BASE}/device-models/schema-tree`, { params: { module } });
+    return res.data;
+  } catch (err) {
+    throw extractError(err);
+  }
+}
+
 // 生成骨架模板 JSON：{module, root, data}
 export async function buildTemplate({ module, root, includeState }) {
   try {
@@ -196,6 +208,7 @@ export default {
   getStatus,
   getModules,
   getRoots,
+  getSchemaTree,
   buildTemplate,
   buildXml,
   parseXml,
