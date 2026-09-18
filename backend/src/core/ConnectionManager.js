@@ -310,6 +310,13 @@ class ConnectionManager {
       device.heartbeatStatus = 'unknown';
       device.connectionError = null;
 
+      // 手动断开时清理本连接上残留的订阅 stream：通知各 rpcStream 停止，
+      // 清空 connection.subscriptions。注意这里不注销 notificationManager 的
+      // 登记表——登记表跨重连保留，restoreSubscriptions 才有原始 XML 可用。
+      // 手动断开不同于重连：用户显式断开通常意味着不再需要这些订阅，
+      // 但保留登记表也无害，重连后是否恢复由 restoreSubscriptions 按需触发。
+      this._cleanupConnectionSubscriptions(device);
+
       // 记录断开时间供 7 天 TTL 清理（成功断开路径）
       this._updateDeviceModelsMeta(id, {
         deviceId: id,
@@ -328,6 +335,9 @@ class ConnectionManager {
       device.status = 'disconnected';
       device.heartbeatStatus = 'unknown';
 
+      // 失败路径也清理残留订阅 stream
+      this._cleanupConnectionSubscriptions(device);
+
       // 失败路径也记录断开时间（关闭出错更不该留模型目录）
       this._updateDeviceModelsMeta(id, {
         deviceId: id,
@@ -336,6 +346,21 @@ class ConnectionManager {
 
       throw new Error(`Failed to disconnect: ${error.message}`);
     }
+  }
+
+  // 清理某连接上残留的订阅 stream：通知各 rpcStream 的 stop$ 停止，清空
+  // connection.subscriptions Map。只动 connection 上的运行时订阅状态，不碰
+  // notificationManager 登记表（登记表跨重连保留，用于 restoreSubscriptions）。
+  // 在 disconnectDevice 成功/失败两条路径都会调用，确保旧客户端上的 rx 流不会
+  // 在库内部触发无意义的 error 回调。
+  _cleanupConnectionSubscriptions(connection) {
+    if (!connection || !connection.subscriptions) return;
+    for (const sub of connection.subscriptions.values()) {
+      try {
+        if (sub.stop$) { sub.stop$.next(); sub.stop$.complete(); }
+      } catch (e) { /* 旧流已出错/完成，忽略 */ }
+    }
+    connection.subscriptions.clear();
   }
 
   // 启动心跳
@@ -586,6 +611,21 @@ class ConnectionManager {
       // 复用 connectDevice 逻辑，但它内部对 status==='connected' 会直接返回，所以这里安全
       await this.connectDevice(id);
       console.log(`Auto-reconnect succeeded for ${id}`);
+
+      // 重连成功后，恢复设备断联前的通知订阅。
+      // notificationManager 订阅登记表里保留了原始 create-subscription XML，
+      // restoreSubscriptions 会在新连接上逐个重建并推送新订阅列表给前端。
+      // 放在 connectDevice 之后、用 require 懒查避免循环依赖（与 getIo 同理）。
+      try {
+        const notificationManager = require('./NotificationManager');
+        const restored = await notificationManager.restoreSubscriptions(id);
+        if (restored.length > 0) {
+          console.log(`Auto-reconnect: restored ${restored.length} subscription(s) for ${id}`);
+        }
+      } catch (e) {
+        // 订阅恢复失败不影响已成功的重连，仅记日志
+        console.error(`Auto-reconnect: subscription restore failed for ${id}:`, e.message);
+      }
     } catch (error) {
       // 重连失败不在此处再次触发重连，避免递归
       console.error(`Auto-reconnect #${attempts} failed for ${id}:`, error.message);

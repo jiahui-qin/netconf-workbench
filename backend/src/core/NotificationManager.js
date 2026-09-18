@@ -211,12 +211,75 @@ class NotificationManager {
   // 获取通知历史
   getNotifications(connectionId, limit = 50) {
     let notifications = this.notifications;
-    
+
     if (connectionId) {
       notifications = notifications.filter(n => n.connectionId === connectionId);
     }
-    
+
     return notifications.slice(-limit);
+  }
+
+  // 设备断联后自动重连成功时，按登记的订阅 XML 在新连接上重建订阅。
+  //
+  // 背景：心跳判定传输层断开后，ConnectionManager.attemptReconnect 会 new 一个
+  // 新的 netconf 客户端并 connectDevice。但 connection.subscriptions 里还留着
+  // 绑在旧（已死）客户端上的 stream/stop$，新连接上没有发 <create-subscription>，
+  // 用户的订阅就「凭空消失」了。本方法用登记表（this.subscriptions）里保存的
+  // 原始 XML，在新连接上逐个重新订阅，并通过 socket 推送新订阅列表给前端。
+  //
+  // 流程：
+  //   1. 取登记表里该连接的所有订阅 XML（登记表在断联/重连过程中始终保留）。
+  //   2. 清掉 connection.subscriptions 里的旧条目（stop$ 通知旧流停止，清 Map）。
+  //   3. 逐条调 connectionManager.subscribeNotification 在新连接上建订阅 +
+  //      attachListener 挂监听器。新 subId 与旧 subId 不同，故先注销旧 ID 再
+  //      登记新 ID（XML 不变）。
+  //   4. 通过 socket 'subscriptionsRestored' 把新订阅列表推给前端，前端据此
+  //      刷新订阅卡片（旧 subId 已失效，需换成新 subId 才能取消订阅）。
+  //
+  // 部分失败容忍：某条订阅重建失败时保留其旧登记项，下次重连可再试；已成功的
+  // 先注销旧 ID 再登记新 ID。返回成功恢复的订阅数组。
+  async restoreSubscriptions(connectionId) {
+    const connection = connectionManager.getConnection(connectionId);
+    if (!connection || connection.status !== 'connected') return [];
+
+    const registered = this.getSubscriptions(connectionId);
+    if (registered.length === 0) return [];
+
+    // 清掉 connection.subscriptions 里的旧条目（绑在已死客户端上的 stream/stop$）。
+    // stop$.next()/complete() 通知旧 rpcStream 停止，避免旧 Observable 的残留回调
+    // 在库内部触发 error。clear() 让 subscribeNotification 从干净状态开始。
+    if (connection.subscriptions) {
+      for (const sub of connection.subscriptions.values()) {
+        try {
+          if (sub.stop$) { sub.stop$.next(); sub.stop$.complete(); }
+        } catch (e) { /* 旧流已出错/完成，忽略 */ }
+      }
+      connection.subscriptions.clear();
+    }
+
+    const restored = [];
+    for (const reg of registered) {
+      try {
+        const result = await connectionManager.subscribeNotification(connectionId, reg.xml);
+        this.attachListener(connectionId, result.subscriptionId);
+        // 注销旧 ID，登记新 ID（XML 不变）
+        this.unregisterSubscription(reg.id);
+        this.registerSubscription(connectionId, result.subscriptionId, reg.xml);
+        restored.push({ id: result.subscriptionId, connectionId, xml: reg.xml });
+        console.log(`NotificationManager: restored subscription ${reg.id} -> ${result.subscriptionId} for ${connectionId}`);
+      } catch (e) {
+        console.error(`NotificationManager: failed to restore subscription ${reg.id} for ${connectionId}:`, e.message);
+        // 保留旧登记项，下次重连可再试
+      }
+    }
+
+    // 推送新订阅列表给前端
+    const io = getIo();
+    if (io && restored.length > 0) {
+      io.emit('subscriptionsRestored', { connectionId, subscriptions: restored });
+    }
+
+    return restored;
   }
 
   // 清除通知历史

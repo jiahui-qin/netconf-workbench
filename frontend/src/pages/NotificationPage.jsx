@@ -85,6 +85,22 @@ const NotificationPage = ({ selectedDeviceId }) => {
       setNotifications(prev => [data, ...prev]);
     });
 
+    // 设备断联自动重连成功后，后端按登记的 XML 在新连接上重建订阅，
+    // 新订阅的 subId 与旧的不同，这里用后端推来的新列表替换掉该连接的旧订阅卡片，
+    // 否则前端会拿着失效的旧 subId 去取消订阅，导致 404。
+    socketRef.current.on('subscriptionsRestored', ({ connectionId, subscriptions: restored }) => {
+      if (!connectionId || !Array.isArray(restored)) return;
+      setSubscriptions(prev => {
+        const others = prev.filter(s => s.connectionId !== connectionId);
+        const newOnes = restored.map(s => ({
+          id: s.id,
+          connectionId: s.connectionId,
+          xml: s.xml
+        }));
+        return [...others, ...newOnes];
+      });
+    });
+
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
