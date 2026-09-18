@@ -1,5 +1,51 @@
 const connectionManager = require('./ConnectionManager');
 
+// 同步 XML 美化器：把单行紧凑 XML 缩进成多行。
+// netconf-client 透传的 frame.xml 通常是单行紧凑串，前端 <pre> 直接展示会全挤在
+// 一行，故这里在入库前统一美化。已多行的 XML（含换行 + 缩进）原样返回，避免二次处理。
+// 不走 xml2js 是为了保留原始命名空间前缀/属性顺序/自闭合写法，且无需异步。
+function prettyXml(xml) {
+  if (typeof xml !== 'string' || !xml.trim()) return xml;
+  if (/\n\s*<\S/.test(xml)) return xml; // 已多行，不再重排
+  let out = '';
+  let indent = 0;
+  const pad = (n) => '  '.repeat(n);
+  // 抹掉标签间空白后按 < 切分：标签 token 与文本 token 交替
+  const tokens = xml.replace(/>\s+</g, '><').trim().match(/<[^>]*>|[^<]+/g) || [];
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (!tok) continue;
+    if (tok.startsWith('<?') || tok.startsWith('<!')) {
+      out += tok + '\n';
+    } else if (tok.startsWith('</')) {
+      indent = Math.max(0, indent - 1);
+      out += pad(indent) + tok;
+      if (tokens[i + 1] && !tokens[i + 1].startsWith('<')) out += tokens[++i];
+      out += '\n';
+    } else if (tok.startsWith('<') && tok.endsWith('/>')) {
+      out += pad(indent) + tok + '\n';
+    } else if (tok.startsWith('<')) {
+      out += pad(indent) + tok;
+      if (tokens[i + 1] && !tokens[i + 1].startsWith('<')) {
+        // 内联文本 + 期望紧接的 </tag> 收尾
+        out += tokens[++i];
+        if (tokens[i + 1] && tokens[i + 1].startsWith('</')) {
+          out += tokens[++i] + '\n';
+        } else {
+          out += '\n';
+          indent++;
+        }
+      } else {
+        out += '\n';
+        indent++;
+      }
+    } else {
+      out += pad(indent) + tok + '\n';
+    }
+  }
+  return out.trim();
+}
+
 // 注意：不能用 `const io = require('../../index').io` 在模块顶部取 io。
 // index.js 在 require 链中创建本模块时，尚未把 io 挂到 module.exports.io，
 // 顶部读取会拿到 undefined 并被冻结，后续 io.emit 会抛
@@ -123,7 +169,7 @@ class NotificationManager {
   handleNotification(connectionId, subscriptionId, notification) {
     let contentXml;
     if (notification && typeof notification.xml === 'string') {
-      contentXml = notification.xml;
+      contentXml = prettyXml(notification.xml);
     } else if (notification && notification.result && typeof notification.result === 'object') {
       try {
         const builder = new (require('xml2js').Builder)({

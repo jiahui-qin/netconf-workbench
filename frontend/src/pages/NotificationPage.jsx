@@ -12,6 +12,49 @@ import { cn } from '../utils/cn';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
+// 前端兜底美化：与后端 NotificationManager.prettyXml 同款。
+// 覆盖两类场景：1) /history 拉到的旧通知是美化前的单行 XML；
+// 2) 万一后端某帧没美化，前端展示前再兜一次。已多行的原样返回。
+function prettyXml(xml) {
+  if (typeof xml !== 'string' || !xml.trim()) return xml;
+  if (/\n\s*<\S/.test(xml)) return xml;
+  let out = '';
+  let indent = 0;
+  const pad = (n) => '  '.repeat(n);
+  const tokens = xml.replace(/>\s+</g, '><').trim().match(/<[^>]*>|[^<]+/g) || [];
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (!tok) continue;
+    if (tok.startsWith('<?') || tok.startsWith('<!')) {
+      out += tok + '\n';
+    } else if (tok.startsWith('</')) {
+      indent = Math.max(0, indent - 1);
+      out += pad(indent) + tok;
+      if (tokens[i + 1] && !tokens[i + 1].startsWith('<')) out += tokens[++i];
+      out += '\n';
+    } else if (tok.startsWith('<') && tok.endsWith('/>')) {
+      out += pad(indent) + tok + '\n';
+    } else if (tok.startsWith('<')) {
+      out += pad(indent) + tok;
+      if (tokens[i + 1] && !tokens[i + 1].startsWith('<')) {
+        out += tokens[++i];
+        if (tokens[i + 1] && tokens[i + 1].startsWith('</')) {
+          out += tokens[++i] + '\n';
+        } else {
+          out += '\n';
+          indent++;
+        }
+      } else {
+        out += '\n';
+        indent++;
+      }
+    } else {
+      out += pad(indent) + tok + '\n';
+    }
+  }
+  return out.trim();
+}
+
 // 默认的 create-subscription XML。
 // NETCONF 标准订阅：订阅 NETCONF 流的通知。
 // 用户可在编辑器里改成带 filter 的形式，例如：
@@ -289,7 +332,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
                     </div>
                   </div>
                   <div className="text-xs font-mono bg-app p-3 rounded-lg overflow-auto max-h-40 text-text-soft border border-line-soft/70">
-                    <pre>{notification.content}</pre>
+                    <pre>{prettyXml(notification.content)}</pre>
                   </div>
                 </div>
               ))}
