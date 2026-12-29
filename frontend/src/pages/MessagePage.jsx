@@ -9,11 +9,125 @@ import YangGeneratorModal from '../components/YangGeneratorModal';
 import * as yangApi from '../utils/yangApi';
 import {
   MessageSquare, Send, AlignLeft, Sparkles, Copy, Check, Download,
-  Code2, CheckCircle2, Clock, Trash2, Loader2, Terminal,
+  Code2, CheckCircle2, Clock, Trash2, Loader2, Terminal, AlertTriangle,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
+
+// 常用 RPC 模板：全部可在内置虚拟设备 demo-device 上直接执行。
+// 只需写外层 <rpc> 与单个操作元素；message-id、base xmlns 由后端库自动补齐。
+// （后端 rpcXmlToRequest 会剥掉 <rpc> 并取出唯一的操作元素喂给 netconf-client）
+const RPC_TEMPLATES = [
+  {
+    id: 'getConfig',
+    labelKey: 'message.templateGetConfig',
+    tipKey: 'message.templateGetConfigTip',
+    xml: '<rpc><get-config><source><running/></source></get-config></rpc>',
+  },
+  {
+    id: 'getAll',
+    labelKey: 'message.templateGetAll',
+    tipKey: 'message.templateGetAllTip',
+    xml: '<rpc><get/></rpc>',
+  },
+  {
+    id: 'editConfig',
+    labelKey: 'message.templateEditConfig',
+    tipKey: 'message.templateEditConfigTip',
+    xml: [
+      '<rpc>',
+      '  <edit-config>',
+      '    <target>',
+      '      <running/>',
+      '    </target>',
+      '    <config>',
+      '      <demo-device xmlns="urn:demo:device">',
+      '        <system>',
+      '          <hostname>demo-router-2</hostname>',
+      '        </system>',
+      '      </demo-device>',
+      '    </config>',
+      '  </edit-config>',
+      '</rpc>',
+    ].join('\n'),
+  },
+  {
+    id: 'getSchema',
+    labelKey: 'message.templateGetSchema',
+    tipKey: 'message.templateGetSchemaTip',
+    xml: [
+      '<rpc>',
+      '  <get-schema xmlns="urn:ietf:params:xml:ns:yang:ietf-netconf-monitoring">',
+      '    <identifier>demo-device</identifier>',
+      '    <format>yang</format>',
+      '  </get-schema>',
+      '</rpc>',
+    ].join('\n'),
+  },
+  {
+    id: 'copyConfig',
+    labelKey: 'message.templateCopyConfig',
+    tipKey: 'message.templateCopyConfigTip',
+    xml: '<rpc><copy-config><source><running/></source><target><startup/></target></copy-config></rpc>',
+  },
+];
+
+// 常见 rpc-error error-tag：用于纯文本错误（isErrorResponse）里做关键词匹配，
+// 以及判断是否有对应的本地化解释（message.rpcErrorHints.<tag>）。
+const RPC_ERROR_TAGS = [
+  'data-exists',
+  'data-missing',
+  'operation-not-supported',
+  'invalid-value',
+  'missing-element',
+  'lock-denied',
+  'access-denied',
+  'operation-failed',
+  'unknown-element',
+  'unknown-namespace',
+];
+
+function decodeXmlEntities(text) {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+// 从响应文本中提取 rpc-error 信息，便于在响应区展示友好提示。
+// - XML 响应：识别 <rpc-error>，提取 <error-tag> 和 <error-message>；
+// - 纯错误字符串（isErrorResponse）：按常见 error-tag 关键词匹配。
+// 无错误时返回 null，不影响原有响应展示/格式化/复制/下载/解析逻辑。
+function parseRpcError(rawText, isErrorResponse) {
+  if (!rawText || typeof rawText !== 'string') return null;
+
+  const hasRpcErrorElement = /<rpc-error[\s>]/i.test(rawText);
+  let tag = '';
+  let message = '';
+
+  const tagMatch = /<error-tag[^>]*>\s*([\s\S]*?)\s*<\/error-tag>/i.exec(rawText);
+  if (tagMatch) tag = tagMatch[1].trim();
+
+  const msgMatch = /<error-message[^>]*>\s*([\s\S]*?)\s*<\/error-message>/i.exec(rawText);
+  if (msgMatch) {
+    // 去掉 message 里可能嵌套的标签，并还原常见 XML 实体
+    message = decodeXmlEntities(msgMatch[1].replace(/<[^>]+>/g, '').trim());
+  }
+
+  if (!tag && isErrorResponse) {
+    const lower = rawText.toLowerCase();
+    tag = RPC_ERROR_TAGS.find((item) => lower.includes(item)) || '';
+  }
+
+  if (!hasRpcErrorElement && !tag) return null;
+
+  // 纯错误字符串没有 <error-message> 标签，用原始错误文本作为详情
+  const detail = message || (isErrorResponse ? rawText.trim() : '');
+  return { tag, message: detail };
+}
 
 // 后端历史是 outgoing/incoming 成对记录（incoming 的 relatedMessageId 指向 outgoing.id）。
 // 这里把它们配对成单条 { id, request, response, timestamp, isError } 供列表渲染。
@@ -40,12 +154,14 @@ function pairHistory(records, t) {
         ? m.xml
         : (typeof m === 'string' ? m : JSON.stringify(m, null, 2));
     }
+    // rpc-error 现在作为正常 rpc-reply 返回（连接不中断），历史里也按错误样式标记
+    const hasRpcError = !isError && typeof responseContent === 'string' && responseContent.includes('<rpc-error');
     pairs.push({
       id: req.id,
       connectionId: req.connectionId,
       request: req.message,
       response: responseContent,
-      isError,
+      isError: isError || hasRpcError,
       timestamp: r.timestamp
     });
   }
@@ -100,6 +216,17 @@ const MessagePage = ({ selectedDeviceId }) => {
     if (isErrorResponse || !isXml(responseRaw)) return responseRaw;
     return responseView === 'compressed' ? minifyXml(responseRaw) : formatXml(responseRaw);
   }, [responseRaw, responseView, isErrorResponse]);
+
+  // rpc-error 友好提示：无错误返回 null，仅影响提示条显隐
+  const rpcError = React.useMemo(
+    () => parseRpcError(responseRaw, isErrorResponse),
+    [responseRaw, isErrorResponse],
+  );
+  const rpcErrorHint = !rpcError
+    ? ''
+    : (rpcError.tag && RPC_ERROR_TAGS.includes(rpcError.tag)
+        ? t(`message.rpcErrorHints.${rpcError.tag}`)
+        : t('message.rpcErrorHintUnknown'));
 
   const handleFormatMessage = () => {
     setIsFormatting(true);
@@ -288,6 +415,23 @@ const MessagePage = ({ selectedDeviceId }) => {
         {/* Request Panel */}
         <div className="card p-5 flex flex-col min-h-0">
           <PanelHeading icon={Code2} iconClass="text-accent" title={t('message.request')} />
+          {/* 常用 RPC 模板：点击只回填请求编辑器，不清空当前响应 */}
+          <div className="mt-3 mb-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-text-muted mr-0.5 shrink-0">
+              {t('message.templatesLabel')}
+            </span>
+            {RPC_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => setMessage(tpl.xml)}
+                className="px-2.5 py-1 text-xs font-medium rounded-full bg-elevated/60 border border-line-soft/40 text-text-soft hover:text-text hover:bg-hover hover:border-accent/40 transition-colors"
+                title={t(tpl.tipKey)}
+              >
+                {t(tpl.labelKey)}
+              </button>
+            ))}
+          </div>
           <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line">
             <Editor
               height="100%"
@@ -379,6 +523,29 @@ const MessagePage = ({ selectedDeviceId }) => {
               </div>
             )}
           </div>
+          {/* rpc-error 友好提示：仅错误时显示，不改变下方响应内容与工具栏 */}
+          {rpcError && (
+            <div className="mb-3 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" strokeWidth={2.2} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                  <span className="text-xs font-medium text-amber-400">{t('message.rpcErrorHintTitle')}</span>
+                  {rpcError.tag && (
+                    <code className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/25 text-amber-300 font-mono text-xs">
+                      {rpcError.tag}
+                    </code>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-amber-400/90 leading-relaxed break-words">{rpcErrorHint}</p>
+                {rpcError.message && (
+                  <p className="mt-1 text-xs font-mono text-amber-300/80 leading-relaxed break-all">
+                    <span className="text-amber-400/70">{t('message.rpcErrorMessageLabel')}</span>
+                    {rpcError.message}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
           <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line">
             {responseRaw ? (
               isErrorResponse ? (

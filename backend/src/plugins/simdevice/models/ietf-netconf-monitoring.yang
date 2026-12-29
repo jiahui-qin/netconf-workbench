@@ -1,0 +1,39 @@
+module ietf-netconf-monitoring {
+  namespace "urn:ietf:params:xml:ns:yang:ietf-netconf-monitoring";
+  prefix ncm;
+
+  description
+    "Minimal subset of RFC 6022 for the virtual demo device:
+     just enough schema list entries so <get-schema> and the
+     netconf-state/schemas subtree filter behave like a real device.";
+
+  revision 2026-11-01 {
+    description "Demo subset.";
+  }
+
+  container netconf-state {
+    config false;
+
+    container schemas {
+      list schema {
+        key "identifier version format";
+
+        leaf identifier {
+          type string;
+        }
+        leaf version {
+          type string;
+        }
+        leaf format {
+          type string;
+        }
+        leaf namespace {
+          type string;
+        }
+        leaf location {
+          type string;
+        }
+      }
+    }
+  }
+}

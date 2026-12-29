@@ -83,6 +83,7 @@ router.get('/', (req, res) => {
       lastHeartbeat: conn.lastHeartbeat,
       deviceCapabilities: conn.deviceCapabilities || [],
       connectionError: conn.connectionError,
+      virtual: !!conn.virtual,
       config: {
         host: conn.config.host,
         port: conn.config.port,
@@ -112,7 +113,8 @@ router.get('/:id', (req, res) => {
       lastHeartbeat: connection.lastHeartbeat,
       heartbeatStatus: connection.heartbeatStatus,
       deviceCapabilities: connection.deviceCapabilities || [],
-      connectionError: connection.connectionError
+      connectionError: connection.connectionError,
+      virtual: !!connection.virtual
     };
     res.json(connectionInfo);
   } catch (error) {
@@ -141,6 +143,10 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    // 内置演示设备禁止删除
+    if (connectionManager.isVirtualDevice(id)) {
+      return res.status(400).json({ error: 'Built-in demo device cannot be deleted' });
+    }
     // 先停心跳并清理连接（含 netconf.close），无论是否已连接
     try {
       await connectionManager.closeConnection(id);

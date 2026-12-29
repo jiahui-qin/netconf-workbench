@@ -309,6 +309,8 @@ const ConnectionManager = ({ onClose }) => {
 
   // 进入编辑模式：把设备填入 editForm，清掉编辑相关的测试/导入结果。
   const openEdit = useCallback((device) => {
+    // 虚拟演示设备不可编辑：后端亦会拒绝，这里提前拦截避免进入编辑表单
+    if (!device || device.virtual) return;
     setEditingDevice(device);
     setEditForm({
       id: device.id,
@@ -787,6 +789,11 @@ const ConnectionManager = ({ onClose }) => {
                     <div className="flex-1">
                       <div className="flex items-center space-x-3 mb-2">
                         <h4 className="font-semibold text-text text-lg">{device.id}</h4>
+                        {device.virtual && (
+                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold border border-emerald-500/25">
+                            {t('connection.demoBadge')}
+                          </span>
+                        )}
                         <div className={cn('w-3 h-3 rounded-full', getStatusColor(device.status))}></div>
                       </div>
                       <div className="text-text-soft flex items-center text-sm gap-2">
@@ -797,6 +804,9 @@ const ConnectionManager = ({ onClose }) => {
                         <User className="h-4 w-4 text-text-muted" />
                         {device.config.username}
                       </div>
+                      {device.virtual && (
+                        <p className="text-xs text-text-muted mt-1.5">{t('connection.demoHint')}</p>
+                      )}
                       {/* 已连接设备的导入按钮：复用现有持久连接 */}
                       {device.status === 'connected' && (
                         <button
@@ -810,22 +820,24 @@ const ConnectionManager = ({ onClose }) => {
                         </button>
                       )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => openEdit(device)}
-                        className="p-2 text-text-muted hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
-                        title={t('connection.editDevice')}
-                      >
-                        <Pencil className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteDevice(device.id)}
-                        className="p-2 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                        title={t('connection.deleteDevice')}
-                      >
-                        <Trash2 className="h-5 w-5" />
-                      </button>
-                    </div>
+                    {!device.virtual && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openEdit(device)}
+                          className="p-2 text-text-muted hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
+                          title={t('connection.editDevice')}
+                        >
+                          <Pencil className="h-5 w-5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDevice(device.id)}
+                          className="p-2 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                          title={t('connection.deleteDevice')}
+                        >
+                          <Trash2 className="h-5 w-5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

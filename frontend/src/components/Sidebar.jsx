@@ -224,6 +224,14 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2.5 mb-2">
                       <h3 className="font-semibold text-text text-base truncate" title={device.id}>{device.id}</h3>
+                      {device.virtual && (
+                        <span
+                          className="shrink-0 px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[10px] font-semibold border border-green-500/20 leading-none"
+                          title={t('sidebar.demoBadgeTip')}
+                        >
+                          {t('sidebar.demoBadge')}
+                        </span>
+                      )}
                       <span className={cn(
                         'w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-ring-base/60',
                         getStatusColor(device.status),

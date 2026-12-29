@@ -30,14 +30,71 @@ const PORT = process.env.PORT || 3001;
 const log = (...args) => console.log('[start]', ...args);
 const step = (n, msg) => console.log(`\n[${n}] ${msg}\n${'-'.repeat(50)}`);
 
-// 判断目录是否已安装依赖
-function hasDeps(dir) {
-  return fs.existsSync(path.join(dir, 'node_modules'));
+// 判断依赖是否需要重新安装：返回原因字符串，已就绪返回 null
+function depsInstallReason(dir) {
+  const nodeModules = path.join(dir, 'node_modules');
+  if (!fs.existsSync(nodeModules)) return '缺少 node_modules';
+  const marker = path.join(nodeModules, '.package-lock.json');
+  if (!fs.existsSync(marker)) return '缺少 node_modules/.package-lock.json';
+  const markerTime = fs.statSync(marker).mtimeMs;
+  for (const name of ['package.json', 'package-lock.json']) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file) && fs.statSync(file).mtimeMs > markerTime) {
+      return `${name} 有更新`;
+    }
+  }
+  return null;
 }
 
 // 判断前端是否已构建
 function frontendBuilt() {
   return fs.existsSync(path.join(FRONTEND_DIST, 'index.html'));
+}
+
+// 影响前端产物的顶层文件（相对 frontend 目录）
+const FRONTEND_ROOT_INPUTS = [
+  'index.html',
+  'package.json',
+  'vite.config.js',
+  'vite.config.mjs',
+  'vite.config.cjs',
+  'vite.config.ts',
+  'vite.config.mts',
+  'vite.config.cts'
+];
+
+// 在目录中查找比指定时间更新的文件（跳过 node_modules）
+function findNewerFile(dir, sinceMtime) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findNewerFile(full, sinceMtime);
+      if (hit) return hit;
+    } else if (fs.statSync(full).mtimeMs > sinceMtime) {
+      return full;
+    }
+  }
+  return null;
+}
+
+// 判断前端是否需要重新构建：返回原因字符串，已是最新返回 null
+function frontendBuildReason() {
+  const indexHtml = path.join(FRONTEND_DIST, 'index.html');
+  if (!fs.existsSync(indexHtml)) return 'frontend/dist/index.html 不存在';
+  const distTime = fs.statSync(indexHtml).mtimeMs;
+  const srcDir = path.join(FRONTEND_DIR, 'src');
+  if (fs.existsSync(srcDir)) {
+    const newer = findNewerFile(srcDir, distTime);
+    if (newer) return `前端源码有更新（${path.relative(FRONTEND_DIR, newer)}）`;
+  }
+  for (const name of FRONTEND_ROOT_INPUTS) {
+    const file = path.join(FRONTEND_DIR, name);
+    if (fs.existsSync(file) && fs.statSync(file).mtimeMs > distTime) {
+      return `前端源码有更新（${name}）`;
+    }
+  }
+  return null;
 }
 
 // 同步执行 npm 命令（继承 stdio，实时输出）
@@ -76,10 +133,11 @@ function ensureDeps() {
     { dir: BACKEND_DIR, label: 'backend' }
   ];
   for (const { dir, label } of tasks) {
-    if (hasDeps(dir)) {
+    const reason = depsInstallReason(dir);
+    if (!reason) {
       log(`✓ ${label} 依赖已就绪`);
     } else {
-      log(`↓ 安装 ${label} 依赖...`);
+      log(`↓ 安装 ${label} 依赖（${reason}）...`);
       runNpm(['install'], dir);
       log(`✓ ${label} 依赖安装完成`);
     }
@@ -88,11 +146,12 @@ function ensureDeps() {
 
 function buildFrontend() {
   step(2, '构建前端');
-  if (frontendBuilt()) {
-    log('✓ 前端已构建（frontend/dist 存在），跳过');
+  const reason = frontendBuildReason();
+  if (!reason) {
+    log('✓ 前端已构建且为最新（frontend/dist 存在），跳过');
     log('  如需强制重新构建，请删除 frontend/dist 后重试');
   } else {
-    log('↓ 构建前端...');
+    log(`↓ 构建前端（${reason}）...`);
     runNpm(['run', 'build'], FRONTEND_DIR);
     log('✓ 前端构建完成');
   }

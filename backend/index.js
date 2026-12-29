@@ -75,6 +75,8 @@ const yanggenRoutes = require('./src/routes/yanggen');
 const connectionManager = require('./src/core/ConnectionManager');
 // YANG-XML-Gen 插件 worker 管理器（懒启动，shutdown 时调 stop()）
 const yanggenClient = require('./src/plugins/yanggen/Client');
+// 内置虚拟演示设备（新手入门）：进程内 SSH NETCONF 服务端
+const simdevice = require('./src/plugins/simdevice');
 
 // 注入心跳事件推送器：checkHeartbeat 每次记录心跳后会调用它，
 // 把结果实时推给所有前端（前端 HeartbeatHistoryModal 监听 heartbeatUpdate）。
@@ -139,6 +141,7 @@ const broadcastConnectionStatus = () => {
     lastHeartbeat: conn.lastHeartbeat,
     deviceCapabilities: conn.deviceCapabilities || [],
     connectionError: conn.connectionError,
+    virtual: !!conn.virtual,
     config: {
       host: conn.config && conn.config.host,
       port: conn.config && conn.config.port,
@@ -176,6 +179,8 @@ async function gracefulShutdown(signal) {
   try {
     // 给在途请求一点时间，然后关 HTTP 服务
     server.close(() => { /* ignore */ });
+    // 停止内置虚拟演示设备（关 SSH server + 通知模拟器）
+    simdevice.stop();
     // 关闭所有 netconf 连接并落盘设备配置
     await connectionManager.shutdown();
     // 关闭 YANG 插件 worker 子进程（发 shutdown，超时强杀）
@@ -216,6 +221,21 @@ const PORT = process.env.PORT || 3001;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Open http://localhost:${PORT} to access the app`);
+
+  // 启动内置虚拟演示设备（进程内 SSH NETCONF 服务端，只绑 127.0.0.1）。
+  // 成功后注册为 'demo-device'（virtual 标记，不持久化、禁编辑删除）。
+  // 失败只记日志：虚拟设备是教学辅助，不可用不影响真实设备管理。
+  simdevice.start().then((desc) => {
+    if (desc) {
+      try {
+        connectionManager.registerVirtualDevice(desc);
+      } catch (e) {
+        console.error('[simdevice] failed to register demo device:', e.message);
+      }
+    }
+  }).catch((e) => {
+    console.error('[simdevice] startup error:', e.message);
+  });
 
   // YANG 插件 worker 预热：fire-and-forget，在服务起来后提前 spawn worker
   // 并加载模型，消除用户首次打开 YANG 生成器面板时的「插件未就绪」闪烁与

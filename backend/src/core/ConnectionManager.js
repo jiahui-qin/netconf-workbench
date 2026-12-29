@@ -23,10 +23,40 @@ async function loadNetconf() {
   return _NetconfCtor;
 }
 
-// 从 netconf 响应中尽量解析出设备能力列表
+// 创建经过统一加固的 Netconf 客户端实例。
+//
+// netconf-client@2.x 的 parseXml 在 rpc-reply 里发现 <rpc-error> 时会调用
+// this.hasError(reply['rpc-reply'])，非空就 throw Error('Netconf RPC error: ...')；
+// 随后 sendRequest/sendXml 的 catchError 调 handleError(err)，销毁 channel 与
+// sshClient 并把 netconfChannelSubject$ 推到 error 态——整条 SSH 会话被拆掉。
+// 对 NETCONF 调试工具而言，<rpc-error> 是设备正常的应用层协议回复（操作不支持、
+// 参数错误等），不是传输层断连，不应毁掉会话。这里把实例的 hasError 覆盖为
+// 返回 undefined，parseXml 便正常返回 { parsed, original }，rpcExec 得到
+// { xml: 原始 rpc-reply, result: 解析对象 }，会话保持存活。
+//
+// 真正的 SSH/超时/消息过大等错误不走 hasError，仍由库的 handleError 处理。
+// 注意：rpcStream 还会在首帧不是 <ok/> 时主动抛错并 handleError（订阅首帧收到
+// rpc-error 仍可能拆会话），这里不改变库内那部分行为。
+function createNetconfClient(Netconf, params) {
+  const netconf = new Netconf(params);
+  netconf.hasError = () => undefined;
+  return netconf;
+}
+// 从 netconf 响应中尽量解析出设备能力列表。
+// netconf-client 2.x：hello() 返回 { xml, result: { hello: { capabilities: { capability: [...] } } } }；
+// 旧版/其它路径可能把 capabilities 放在 result.capabilities / result.data.capabilities 下。
 function parseCapabilities(result) {
   try {
     if (result && typeof result === 'object') {
+      const hello = (result.result && result.result.hello) || result.hello || (result.rpc && result.rpc.hello);
+      if (hello && hello.capabilities) {
+        const raw = hello.capabilities.capability;
+        const list = Array.isArray(raw) ? raw : (raw !== undefined && raw !== null ? [raw] : []);
+        const caps = list
+          .map((c) => (c && typeof c === 'object' ? c._ : c))
+          .filter((c) => typeof c === 'string' && c.length > 0);
+        if (caps.length > 0) return caps;
+      }
       if (Array.isArray(result.capabilities)) return result.capabilities;
       if (result.data && Array.isArray(result.data.capabilities)) return result.data.capabilities;
       if (result.rpc && Array.isArray(result.rpc.capabilities)) return result.rpc.capabilities;
@@ -35,6 +65,21 @@ function parseCapabilities(result) {
     console.error('Error parsing device capabilities:', capError);
   }
   return [];
+}
+
+// 先尝试从 getData 结果解析能力（兼容旧结构）；为空时再取 netconf-client 的 hello
+// 报文（2.x 的能力实际在这里）。hello 拿不到时保持空列表，不影响连接。
+async function resolveDeviceCapabilities(netconf, getDataResult) {
+  let caps = parseCapabilities(getDataResult);
+  if (caps.length === 0) {
+    try {
+      const helloResult = await firstValueFrom(netconf.hello());
+      caps = parseCapabilities(helloResult);
+    } catch (e) {
+      /* hello 不可用：保持空能力列表 */
+    }
+  }
+  return caps;
 }
 
 class ConnectionManager {
@@ -60,6 +105,79 @@ class ConnectionManager {
 
     // 启动时从磁盘恢复已持久化的设备列表（仅注册，不自动连接）
     this.loadPersistedDevices();
+  }
+
+  // 注册内置虚拟演示设备（demo-device）。
+  // 由 index.js 在 simdevice 插件启动成功后调用。虚拟设备：
+  //   - 不持久化（每次启动动态注册，避免 devices.json 残留）
+  //   - 带 virtual: true 标记，前端据此显示 Demo 徽标、隐藏编辑/删除
+  //   - 禁止改名/改配置/删除（保护逻辑在 updateDevice/closeConnection）
+  //
+  // 同名冲突保护：
+  //   - 无同名连接：直接以 desc.id 注册（通常为 demo-device，README/前端依赖）。
+  //   - 已有同名连接且它已是 virtual，或其配置与 desc.config 等价（host、
+  //     String(port)、username、password 全相同，视为旧版本无 virtual 标记的
+  //     历史残留）：摘除旧条目，以插件当前描述注册虚拟设备。
+  //   - 否则视为用户真实设备：保留原设备不动（否则 persistDevices 过滤 virtual
+  //     后会把用户原设备从 devices.json 抹掉），另选第一个空闲的备用 id
+  //     '<desc.id>-2'、'<desc.id>-3'… 注册虚拟设备，并 console.warn 提示。
+  registerVirtualDevice(desc) {
+    if (!desc || !desc.id || !desc.config) {
+      throw new Error('registerVirtualDevice requires { id, config }');
+    }
+
+    let id = desc.id;
+    if (this.connections.has(id)) {
+      const existing = this.connections.get(id);
+      if (existing.virtual || this._isSameDeviceConfig(existing.config, desc.config)) {
+        this.connections.delete(id);
+      } else {
+        let suffix = 2;
+        while (this.connections.has(`${desc.id}-${suffix}`)) {
+          suffix += 1;
+        }
+        id = `${desc.id}-${suffix}`;
+        console.warn(
+          `ConnectionManager: virtual device id '${desc.id}' is occupied by an existing user device; ` +
+            `registering the built-in demo device as '${id}' instead`,
+        );
+      }
+    }
+
+    this.connections.set(id, {
+      id,
+      config: desc.config,
+      netconf: null,
+      status: 'disconnected',
+      lastActivity: new Date(),
+      lastHeartbeat: null,
+      heartbeatStatus: 'unknown',
+      heartbeatHistory: [],
+      deviceCapabilities: [],
+      connectionError: null,
+      virtual: true,
+      rpcLock: Promise.resolve()
+    });
+    console.log(`ConnectionManager: registered virtual demo device '${id}' (${desc.config.host}:${desc.config.port})`);
+    return { id, status: 'disconnected', message: 'Virtual demo device registered' };
+  }
+
+  // 配置等价判断：host、String(port)、username、password 全相同即视为同一设备。
+  // 用于识别旧版本未带 virtual 标记时残留在 connections 里的演示设备条目。
+  _isSameDeviceConfig(a, b) {
+    if (!a || !b) return false;
+    return (
+      a.host === b.host &&
+      String(a.port) === String(b.port) &&
+      a.username === b.username &&
+      a.password === b.password
+    );
+  }
+
+  // 判断某设备是否为受保护的虚拟演示设备
+  isVirtualDevice(id) {
+    const conn = this.connections.get(id);
+    return !!(conn && conn.virtual);
   }
 
   // 由 index.js 启动后注入，让 checkHeartbeat 能把每次心跳结果实时推给前端
@@ -101,12 +219,15 @@ class ConnectionManager {
     console.log(`ConnectionManager: restored ${persisted.length} persisted device(s)`);
   }
 
-  // 将当前所有设备配置持久化（明文落盘）
+  // 将当前所有设备配置持久化（明文落盘）。
+  // 虚拟演示设备不落盘：每次启动由 registerVirtualDevice 动态注册。
   persistDevices() {
-    const devices = Array.from(this.connections.values()).map((d) => ({
-      id: d.id,
-      config: d.config
-    }));
+    const devices = Array.from(this.connections.values())
+      .filter((d) => !d.virtual)
+      .map((d) => ({
+        id: d.id,
+        config: d.config
+      }));
     deviceStore.saveDevices(devices);
   }
 
@@ -154,7 +275,7 @@ class ConnectionManager {
       const { host, port, username, password } = config;
 
       const Netconf = await loadNetconf();
-      const netconf = new Netconf({
+      const netconf = createNetconfClient(Netconf, {
         host,
         port: parseInt(port) || 830,
         user: username,
@@ -165,7 +286,7 @@ class ConnectionManager {
       const result = await firstValueFrom(netconf.getData('/'));
 
       // 解析设备能力
-      const deviceCapabilities = parseCapabilities(result);
+      const deviceCapabilities = await resolveDeviceCapabilities(netconf, result);
 
       // 关闭测试连接
       try {
@@ -211,7 +332,7 @@ class ConnectionManager {
       const { host, port, username, password } = device.config;
 
       const Netconf = await loadNetconf();
-      const netconf = new Netconf({
+      const netconf = createNetconfClient(Netconf, {
         host,
         port: parseInt(port) || 830,
         user: username,
@@ -222,7 +343,7 @@ class ConnectionManager {
       const result = await firstValueFrom(netconf.getData('/'));
 
       // 解析设备能力
-      const deviceCapabilities = parseCapabilities(result);
+      const deviceCapabilities = await resolveDeviceCapabilities(netconf, result);
 
       // 更新设备信息
       device.netconf = netconf;
@@ -672,6 +793,12 @@ class ConnectionManager {
       throw new Error('Connection not found');
     }
 
+    // 虚拟演示设备：禁止删除（它是新手上手功能的载体）。断开允许——
+    // 走 disconnectDevice；这里直接拒绝 delete 语义。
+    if (connection.virtual) {
+      throw new Error('Built-in demo device cannot be deleted');
+    }
+
     try {
       // 停止心跳
       this.stopHeartbeat(id);
@@ -1082,7 +1209,7 @@ class ConnectionManager {
     };
 
     const Netconf = await loadNetconf();
-    const netconf = new Netconf({
+    const netconf = createNetconfClient(Netconf, {
       host,
       port: parseInt(port) || 830,
       user: username,
@@ -1349,6 +1476,10 @@ class ConnectionManager {
     const device = this.connections.get(id);
     if (!device) {
       throw new Error('Device not found');
+    }
+    // 虚拟演示设备：禁止编辑凭据/改名（其 host/port 由内置 SSH 服务决定）
+    if (device.virtual) {
+      throw new Error('Built-in demo device cannot be edited');
     }
     if (!newConfig || !newConfig.host || !newConfig.username) {
       throw new Error('newConfig 需包含 host / username');

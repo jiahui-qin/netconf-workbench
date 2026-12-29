@@ -1,0 +1,103 @@
+module demo-device {
+  namespace "urn:demo:device";
+  prefix dd;
+
+  description
+    "Built-in demo YANG model for the virtual NETCONF device.
+     Designed for onboarding: small, self-explanatory fields,
+     safe to edit (running config can be restored via startup).";
+
+  revision 2026-11-01 {
+    description "Initial demo model.";
+  }
+
+  container device-info {
+    config false;
+    description "Read-only device metadata (shown via <get>).";
+    leaf model-name {
+      type string;
+      description "Device model identifier.";
+    }
+    leaf serial-number {
+      type string;
+      description "Device serial number.";
+    }
+    leaf firmware-version {
+      type string;
+      description "Firmware version string.";
+    }
+    leaf uptime-seconds {
+      type uint32;
+      description "Seconds since the (virtual) device booted.";
+    }
+  }
+
+  container interfaces {
+    description "Physical and logical interfaces.";
+
+    list interface {
+      key "name";
+      description "An interface entry keyed by its name.";
+
+      leaf name {
+        type string;
+        description "Interface name, e.g. eth0.";
+      }
+
+      leaf enabled {
+        type boolean;
+        default "false";
+        description "Administrative enable/disable state.";
+      }
+
+      leaf mtu {
+        type uint16 {
+          range "68..9000";
+        }
+        default 1500;
+        description "Maximum transmission unit.";
+      }
+
+      leaf description {
+        type string;
+        description "Free-form interface description.";
+      }
+
+      leaf address {
+        type string;
+        description "Primary IPv4 address in dotted-quad form.";
+      }
+
+      leaf oper-status {
+        type enumeration {
+          enum up;
+          enum down;
+          enum testing;
+        }
+        config false;
+        description "Runtime operational status (changed by the demo
+                     notification simulator when links flap).";
+      }
+    }
+  }
+
+  container system {
+    description "System-wide configuration.";
+
+    leaf hostname {
+      type string;
+      description "Device hostname.";
+    }
+
+    leaf timezone {
+      type string;
+      default "UTC";
+      description "IANA timezone name.";
+    }
+
+    leaf-list ntp-server {
+      type string;
+      description "NTP server addresses.";
+    }
+  }
+}

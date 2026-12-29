@@ -15,9 +15,10 @@
     "pkg:win-x64": "npm run prepkg && pkg . --targets node18-win-x64 --output ../dist/netconf-tool-win-x64.exe",
     "pkg:linux": "npm run prepkg && pkg . --targets node18-linux-x64 --out-path ../dist",
     "pkg:mac": "npm run prepkg && pkg . --targets node18-macos-x64 --out-path ../dist",
-    "test": "node test/rpc-lock.test.js && node test/subscription-lock.test.js",
+    "test": "node test/rpc-lock.test.js && node test/subscription-lock.test.js && node test/simdevice.test.js",
     "test:lock": "node test/rpc-lock.test.js",
-    "test:sub": "node test/subscription-lock.test.js"
+    "test:sub": "node test/subscription-lock.test.js",
+    "test:sim": "node test/simdevice.test.js"
   },
   "keywords": [
     "netconf",
@@ -30,7 +31,8 @@
   "bin": "index.js",
   "pkg": {
     "assets": [
-      "dist/**/*"
+      "dist/**/*",
+      "src/plugins/simdevice/models/**/*.yang"
     ],
     "outputPath": "../dist",
     "targets": [
@@ -50,7 +52,8 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "netconf-client": "^2.0.8",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.3",
+    "ssh2": "^1.17.0"
   },
   "devDependencies": {
     "pkg": "^5.8.1"
