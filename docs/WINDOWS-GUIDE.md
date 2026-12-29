@@ -1,4 +1,4 @@
-# Netconf Tool - Windows使用指南
+# NETCONF Workbench - Windows使用指南
 
 ## 📋 目录
 - [快速开始](#快速开始)
@@ -45,7 +45,7 @@
 
 1. **安装所有依赖**
    ```cmd
-   cd netconf-tool
+   cd netconf-workbench
    npm install
    cd backend
    npm install
@@ -119,7 +119,7 @@
    cd dist-package
    
    # 复制可执行文件
-   copy ..\dist\netconf-tool*.exe .
+   copy ..\dist\netconf-workbench*.exe .
    
    # 复制前端资源
    xcopy /E /I /Y ..\backend\dist dist
@@ -135,7 +135,7 @@
 ### 发布包结构
 ```
 dist-package/
-├── netconf-tool-win-x64.exe    # 主程序
+├── netconf-workbench-win-x64.exe    # 主程序
 ├── dist/                        # 前端资源目录
 │   ├── index.html
 │   └── assets/
@@ -151,12 +151,12 @@ dist-package/
 
 2. **直接运行exe**
    ```
-   双击 netconf-tool-win-x64.exe
+   双击 netconf-workbench-win-x64.exe
    ```
 
 3. **命令行运行**
    ```cmd
-   netconf-tool-win-x64.exe
+   netconf-workbench-win-x64.exe
    ```
 
 ### 使用步骤
@@ -194,13 +194,13 @@ A: 首次运行时Windows防火墙会提示，请选择"允许访问"或手动�
 A: 可以设置环境变量 `PORT`，例如：
 ```cmd
 set PORT=8080
-netconf-tool-win-x64.exe
+netconf-workbench-win-x64.exe
 ```
 
 ### Q: 如何让应用后台运行？
 A: 可以使用 `start /B` 命令：
 ```cmd
-start /B netconf-tool-win-x64.exe
+start /B netconf-workbench-win-x64.exe
 ```
 
 ### Q: 打包后的文件太大？

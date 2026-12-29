@@ -1,22 +1,22 @@
 @echo off
 chcp 65001 >nul
-title Netconf Tool
+title NETCONF Workbench
 
 echo ========================================
-echo    Netconf Tool
+echo    NETCONF Workbench
 echo ========================================
 echo.
 
 REM 检查可执行文件是否存在
-if exist "netconf-tool-win.exe" (
-    set EXECUTABLE=netconf-tool-win.exe
-) else if exist "netconf-tool.exe" (
-    set EXECUTABLE=netconf-tool.exe
+if exist "netconf-workbench-win.exe" (
+    set EXECUTABLE=netconf-workbench-win.exe
+) else if exist "netconf-workbench.exe" (
+    set EXECUTABLE=netconf-workbench.exe
 ) else (
     echo [错误] 找不到可执行文件
     echo.
     echo 请确保以下文件存在:
-    echo   - netconf-tool-win.exe 或 netconf-tool.exe
+    echo   - netconf-workbench-win.exe 或 netconf-workbench.exe
     echo   - dist\ 目录（包含前端资源）
     echo.
     pause

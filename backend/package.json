@@ -1,7 +1,7 @@
 {
-  "name": "netconf-tool",
+  "name": "netconf-workbench",
   "version": "1.0.0",
-  "description": "Netconf Device Management Tool",
+  "description": "NETCONF Workbench - Browser-based NETCONF workbench for learning and debugging",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -12,7 +12,7 @@
     "prepkg": "npm run build:backend",
     "pkg": "pkg . --targets node18-linux-x64,node18-macos-x64,node18-win-x64 --out-path ../dist",
     "pkg:win": "npm run prepkg && pkg . --targets node18-win-x64 --out-path ../dist",
-    "pkg:win-x64": "npm run prepkg && pkg . --targets node18-win-x64 --output ../dist/netconf-tool-win-x64.exe",
+    "pkg:win-x64": "npm run prepkg && pkg . --targets node18-win-x64 --output ../dist/netconf-workbench-win-x64.exe",
     "pkg:linux": "npm run prepkg && pkg . --targets node18-linux-x64 --out-path ../dist",
     "pkg:mac": "npm run prepkg && pkg . --targets node18-macos-x64 --out-path ../dist",
     "test": "node test/rpc-lock.test.js && node test/subscription-lock.test.js && node test/simdevice.test.js",

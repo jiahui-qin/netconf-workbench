@@ -1,6 +1,6 @@
-# Multi-stage Docker build for Netconf Tool
+# Multi-stage Docker build for NETCONF Workbench
 # Build context: repo root (E:\code\zcode\netconf)
-# Build: docker build -f netconf-tool/Dockerfile -t registry.example.com:8080/library/netconf-tool:latest .
+# Build: docker build -f netconf-workbench/Dockerfile -t registry.example.com:8080/library/netconf-workbench:latest .
 
 # ---- Stage 1: Build frontend with Node.js ----
 FROM registry.example.com:8080/library/node:20-alpine AS builder
@@ -8,9 +8,9 @@ FROM registry.example.com:8080/library/node:20-alpine AS builder
 WORKDIR /app
 
 # Copy package files (from repo-root context)
-COPY netconf-tool/package*.json ./
-COPY netconf-tool/backend/package*.json ./backend/
-COPY netconf-tool/frontend/package*.json ./frontend/
+COPY netconf-workbench/package*.json ./
+COPY netconf-workbench/backend/package*.json ./backend/
+COPY netconf-workbench/frontend/package*.json ./frontend/
 
 # Install dependencies
 RUN npm ci && \
@@ -18,8 +18,8 @@ RUN npm ci && \
     cd ../frontend && npm ci
 
 # Copy source code
-COPY netconf-tool/backend ./backend
-COPY netconf-tool/frontend ./frontend
+COPY netconf-workbench/backend ./backend
+COPY netconf-workbench/frontend ./frontend
 
 # Build frontend and prepare backend
 RUN cd frontend && npm run build && \
@@ -63,7 +63,7 @@ ENV YANG_GEN_MODELS_DIR=/yang-xml-gen/models
 ENV NETCONF_DATA_DIR=/app/data
 
 # Entrypoint: fix ownership of bind mounts as root, then drop to netconf.
-COPY netconf-tool/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY netconf-workbench/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # No USER directive here — the entrypoint drops privileges after chown'ing mounts.

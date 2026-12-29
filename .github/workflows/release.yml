@@ -1,4 +1,4 @@
-name: Build and Release Netconf Tool
+name: Build and Release NETCONF Workbench
 
 on:
   push:
@@ -96,25 +96,25 @@ jobs:
         run: |
           mkdir -p artifacts
           # Prepare Windows release package
-          mkdir -p artifacts/netconf-tool-windows
-          if [ -f "dist/netconf-tool-win-x64.exe" ]; then
-            cp dist/netconf-tool-win-x64.exe artifacts/netconf-tool-windows/
-            cp -r backend/dist artifacts/netconf-tool-windows/
-            cp scripts/run-package.bat artifacts/netconf-tool-windows/
-            echo '@echo off' > artifacts/netconf-tool-windows/快速开始.bat
-            echo echo Netconf Tool - 快速开始 >> artifacts/netconf-tool-windows/快速开始.bat
-            echo echo. >> artifacts/netconf-tool-windows/快速开始.bat
-            echo echo 请按任意键启动 Netconf Tool... >> artifacts/netconf-tool-windows/快速开始.bat
-            echo pause ^>nul >> artifacts/netconf-tool-windows/快速开始.bat
-            echo call run-package.bat >> artifacts/netconf-tool-windows/快速开始.bat
+          mkdir -p artifacts/netconf-workbench-windows
+          if [ -f "dist/netconf-workbench-win-x64.exe" ]; then
+            cp dist/netconf-workbench-win-x64.exe artifacts/netconf-workbench-windows/
+            cp -r backend/dist artifacts/netconf-workbench-windows/
+            cp scripts/run-package.bat artifacts/netconf-workbench-windows/
+            echo '@echo off' > artifacts/netconf-workbench-windows/快速开始.bat
+            echo echo NETCONF Workbench - 快速开始 >> artifacts/netconf-workbench-windows/快速开始.bat
+            echo echo. >> artifacts/netconf-workbench-windows/快速开始.bat
+            echo echo 请按任意键启动 NETCONF Workbench... >> artifacts/netconf-workbench-windows/快速开始.bat
+            echo pause ^>nul >> artifacts/netconf-workbench-windows/快速开始.bat
+            echo call run-package.bat >> artifacts/netconf-workbench-windows/快速开始.bat
           fi
           
           # Prepare Linux release package
-          mkdir -p artifacts/netconf-tool-linux
-          if [ -f "dist/netconf-tool-linux" ]; then
-            cp dist/netconf-tool-linux artifacts/netconf-tool-linux/
-            chmod +x artifacts/netconf-tool-linux/netconf-tool-linux
-            cp -r backend/dist artifacts/netconf-tool-linux/
+          mkdir -p artifacts/netconf-workbench-linux
+          if [ -f "dist/netconf-workbench-linux" ]; then
+            cp dist/netconf-workbench-linux artifacts/netconf-workbench-linux/
+            chmod +x artifacts/netconf-workbench-linux/netconf-workbench-linux
+            cp -r backend/dist artifacts/netconf-workbench-linux/
           fi
           
           # Copy documentation
@@ -134,8 +134,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            artifacts/netconf-tool-windows/*.exe
-            artifacts/netconf-tool-linux/netconf-tool-linux
+            artifacts/netconf-workbench-windows/*.exe
+            artifacts/netconf-workbench-linux/netconf-workbench-linux
             artifacts/README.md
           draft: false
           prerelease: false

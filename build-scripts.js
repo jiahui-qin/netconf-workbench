@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-console.log('🚀 Netconf Tool Build Script');
+console.log('🚀 NETCONF Workbench Build Script');
 console.log('===========================');
 
 // 获取项目根目录

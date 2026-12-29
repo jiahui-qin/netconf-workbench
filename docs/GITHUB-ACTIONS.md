@@ -19,7 +19,7 @@
 
 | 产物 | 平台 | 位置 |
 |------|------|------|
-| Docker 镜像 | Linux | ghcr.io/用户名/netconf-tool |
+| Docker 镜像 | Linux | ghcr.io/用户名/netconf-workbench |
 | 可执行文件 | Windows | GitHub Release |
 | 可执行文件 | Linux | GitHub Release |
 
@@ -40,7 +40,7 @@ git push origin v1.0.0
 
 在 GitHub 仓库页面：
 1. 点击 "Actions" 标签
-2. 选择 "Build and Release Netconf Tool"
+2. 选择 "Build and Release NETCONF Workbench"
 3. 点击 "Run workflow"
 4. 选择分支并运行
 
@@ -52,13 +52,13 @@ git push origin v1.0.0
 
 ```bash
 # 拉取最新版本
-docker pull ghcr.io/用户名/netconf-tool:latest
+docker pull ghcr.io/用户名/netconf-workbench:latest
 
 # 或者指定版本
-docker pull ghcr.io/用户名/netconf-tool:v1.0.0
+docker pull ghcr.io/用户名/netconf-workbench:v1.0.0
 
 # 运行容器
-docker run -d -p 3001:3001 --name netconf-tool ghcr.io/用户名/netconf-tool:latest
+docker run -d -p 3001:3001 --name netconf-workbench ghcr.io/用户名/netconf-workbench:latest
 ```
 
 访问应用：http://localhost:3001
@@ -71,13 +71,13 @@ docker run -d -p 3001:3001 --name netconf-tool ghcr.io/用户名/netconf-tool:la
 
 Windows:
 ```cmd
-netconf-tool-win-x64.exe
+netconf-workbench-win-x64.exe
 ```
 
 Linux:
 ```bash
-chmod +x netconf-tool-linux
-./netconf-tool-linux
+chmod +x netconf-workbench-linux
+./netconf-workbench-linux
 ```
 
 ## 🔧 配置说明

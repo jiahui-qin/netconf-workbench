@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo    Netconf Tool - Windows启动脚本
+echo    NETCONF Workbench - Windows启动脚本
 echo ========================================
 echo.
 
@@ -55,7 +55,7 @@ if not exist "backend\node_modules" (
 )
 
 echo ========================================
-echo    正在启动 Netconf Tool...
+echo    正在启动 NETCONF Workbench...
 echo ========================================
 echo.
 echo [提示] 应用将在 http://localhost:3001 启动

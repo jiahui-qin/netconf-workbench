@@ -1,7 +1,7 @@
 {
-  "name": "netconf-tool",
+  "name": "netconf-workbench",
   "version": "1.0.0",
-  "description": "Netconf Device Management Tool - A modern web-based tool for managing network devices via NETCONF protocol",
+  "description": "NETCONF Workbench - Browser-based NETCONF workbench for learning and debugging: RPC console, notifications, YANG tools, and a built-in virtual NETCONF device",
   "main": "backend/index.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -18,8 +18,8 @@
     "package:linux": "npm run build && cd backend && npm run pkg:linux",
     "package:mac": "npm run build && cd backend && npm run pkg:mac",
     "package:all": "npm run build && cd backend && npm run pkg",
-    "docker:build": "docker build -f Dockerfile -t netconf-tool ..",
-    "docker:run": "docker run -p 3001:3001 netconf-tool",
+    "docker:build": "docker build -f Dockerfile -t netconf-workbench ..",
+    "docker:run": "docker run -p 3001:3001 netconf-workbench",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down"
   },
@@ -28,7 +28,7 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jiahui-qin/netconf-tool"
+    "url": "https://github.com/jiahui-qin/netconf-workbench"
   },
   "engines": {
     "node": ">=18.0.0"

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo    Netconf Tool - Windows打包脚本
+echo    NETCONF Workbench - Windows打包脚本
 echo ========================================
 echo.
 
@@ -89,7 +89,7 @@ if not exist "dist" mkdir dist
 if not exist "dist\dist" mkdir dist\dist
 
 REM 复制可执行文件
-for %%f in (dist\netconf-tool*.exe) do (
+for %%f in (dist\netconf-workbench*.exe) do (
     if exist "%%f" (
         copy "%%f" "dist\" >nul
         echo [信息] 已复制 %%~nxf
@@ -102,14 +102,14 @@ xcopy /E /I /Y "backend\dist" "dist\dist" >nul
 REM 复制 YANG 模型目录（YANG 插件 worker 需要读取这些 .yang 文件，
 REM 且 get-schema 导入会向此目录写入新模型，故必须以可写形式放在 exe 旁，
 REM 不能打进 pkg 只读快照。resolveModelsDir 在 pkg 环境下查找 <exe-dir>/yang-xml-gen/models。
-REM yang-xml-gen 是 netconf-tool 的同级目录，故从项目根（netconf-tool）用 ..\ 引用）
+REM yang-xml-gen 是 netconf-workbench 的同级目录，故从项目根（netconf-workbench）用 ..\ 引用）
 if exist "..\yang-xml-gen\models" (
     if not exist "dist\yang-xml-gen\models" mkdir "dist\yang-xml-gen\models"
     xcopy /E /I /Y "..\yang-xml-gen\models" "dist\yang-xml-gen\models" >nul
     echo [信息] 已复制 YANG 模型目录
 ) else (
     echo [警告] 未找到 ..\yang-xml-gen\models 目录，YANG 插件在发布包中将不可用
-    echo        请确认 yang-xml-gen 项目位于 netconf-tool 同级目录
+    echo        请确认 yang-xml-gen 项目位于 netconf-workbench 同级目录
 )
 
 REM 复制启动脚本
@@ -125,13 +125,13 @@ echo.
 echo 输出目录: dist\
 echo.
 echo 发布包包含:
-echo   - netconf-tool-win.exe (可执行文件)
+echo   - netconf-workbench-win.exe (可执行文件)
 echo   - dist\ (前端资源目录)
 echo   - yang-xml-gen\models\ (YANG 模型，YANG 插件用)
 echo.
 echo 使用方法:
 echo   1. 进入 dist 目录
-echo   2. 双击运行 netconf-tool-win.exe
+echo   2. 双击运行 netconf-workbench-win.exe
 echo   3. 浏览器访问 http://localhost:3001
 echo.
 pause

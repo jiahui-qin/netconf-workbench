@@ -120,7 +120,7 @@ app.use((req, res, next) => {
     res.sendFile(indexPath);
   } else {
     res.json({ 
-      message: 'Netconf Tool API Server',
+      message: 'NETCONF Workbench API Server',
       status: 'running',
       frontend: 'not found - please build the frontend first'
     });

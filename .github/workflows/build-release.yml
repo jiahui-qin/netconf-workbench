@@ -1,4 +1,4 @@
-name: Build and Release Netconf Tool
+name: Build and Release NETCONF Workbench
 
 on:
   push:
@@ -87,10 +87,10 @@ jobs:
         include:
           - os: ubuntu-latest
             target: node18-linux-x64
-            output: netconf-tool-linux
+            output: netconf-workbench-linux
           - os: windows-latest
             target: node18-win-x64
-            output: netconf-tool-win-x64.exe
+            output: netconf-workbench-win-x64.exe
 
     steps:
       - name: Checkout repository
@@ -152,7 +152,7 @@ jobs:
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: netconf-tool-${{ matrix.os == 'ubuntu-latest' && 'linux' || 'windows' }}
+          name: netconf-workbench-${{ matrix.os == 'ubuntu-latest' && 'linux' || 'windows' }}
           path: artifacts/
           retention-days: 90
 
@@ -172,8 +172,8 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            netconf-tool-windows/*
-            netconf-tool-linux/*
+            netconf-workbench-windows/*
+            netconf-workbench-linux/*
           draft: false
           prerelease: false
           generate_release_notes: true

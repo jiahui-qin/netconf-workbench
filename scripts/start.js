@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Netconf Tool 一键启动脚本（生产态，单端口）
+ * NETCONF Workbench 一键启动脚本（生产态，单端口）
  *
  * 流程：
  *   1. 检查根/前端/后端依赖，缺失则自动安装
@@ -211,7 +211,7 @@ function startBackend() {
 
 function main() {
   console.log('========================================');
-  console.log('   Netconf Tool - 一键启动');
+  console.log('   NETCONF Workbench - 一键启动');
   console.log('========================================');
   try {
     ensureDeps();

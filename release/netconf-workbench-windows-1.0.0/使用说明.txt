@@ -1,4 +1,4 @@
-Netconf Tool - Windows发布包
+NETCONF Workbench - Windows发布包
 =========================
 
 注意: 此发布包尚未包含 exe 文件。

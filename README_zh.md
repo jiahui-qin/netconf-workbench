@@ -1,11 +1,11 @@
-# Netconf Tool
+# NETCONF 工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
 [![React](https://img.shields.io/badge/react-19-61dafb.svg)](https://react.dev)
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-插件可选)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-镜像)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-tool/pulls)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-workbench/pulls)
 
 一个现代化的浏览器端 **NETCONF 工作台**，面向 NETCONF 初学者和调试真实设备的工程师。支持通过 SSH 连接 NETCONF 设备、发送原始 `<rpc>` 请求、格式化查看回包、订阅通知、查看数据存储，以及基于 YANG 模型生成或解析 XML。
 
@@ -46,8 +46,8 @@
 设备管理、RPC 控制台、通知订阅、配置查看和内置虚拟设备等核心功能只需要本仓库：
 
 ```bash
-git clone https://github.com/jiahui-qin/netconf-tool.git
-cd netconf-tool
+git clone https://github.com/jiahui-qin/netconf-workbench.git
+cd netconf-workbench
 npm start
 ```
 
@@ -60,7 +60,7 @@ npm start
 
 打开 **http://localhost:3001**——侧边栏里已经有一台虚拟设备 `demo-device`，点「连接」即可开始体验。
 
-> 本仓库为私有仓库：HTTPS 克隆需 GitHub 凭据，或改用 SSH：`git clone git@github.com:jiahui-qin/netconf-tool.git`。
+> 本仓库为私有仓库：HTTPS 克隆需 GitHub 凭据，或改用 SSH：`git clone git@github.com:jiahui-qin/netconf-workbench.git`。
 
 ### 完整模式
 
@@ -68,7 +68,7 @@ npm start
 
 ```text
 workspace/
-├── netconf-tool/      # 本仓库
+├── netconf-workbench/      # 本仓库
 └── yang-xml-gen/    # YANG 引擎
 ```
 
@@ -77,7 +77,7 @@ cd workspace
 git clone https://github.com/jiahui-qin/yang-xml-gen.git
 python -m pip install -e yang-xml-gen
 
-cd netconf-tool
+cd netconf-workbench
 npm start
 ```
 
@@ -154,7 +154,7 @@ npm run dev:frontend
 ### 项目结构
 
 ```text
-netconf-tool/
+netconf-workbench/
 ├── backend/
 │   ├── index.js                 # Express + Socket.io 入口（单端口）
 │   ├── src/
@@ -193,7 +193,7 @@ netconf-tool/
 | `SIM_DEVICE_FIRST_NOTIF_DELAY_MS` | `1000` | 订阅后首条通知的延迟（毫秒） |
 | `YANG_GEN_ENABLED` | `true` | 设 `false` 关闭 YANG 插件 |
 | `YANG_GEN_PYTHON` | 自动探测 | YANG worker 使用的 Python 可执行文件 |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG 模型根目录（相对 `netconf-tool/`） |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG 模型根目录（相对 `netconf-workbench/`） |
 
 ```bash
 # bash
@@ -209,7 +209,7 @@ $env:PORT=8080; npm start
 
 ```bash
 python --version                    # 需要 3.10+
-python -m pip install -e ../yang-xml-gen   # 在 netconf-tool/ 下执行，两个仓库并列放置
+python -m pip install -e ../yang-xml-gen   # 在 netconf-workbench/ 下执行，两个仓库并列放置
 ```
 
 验证：`curl http://localhost:3001/api/yanggen/status` → `{"enabled":true,...}`。安装引擎或导入新模型后请重启后端。
@@ -225,34 +225,34 @@ python -m pip install -e ../yang-xml-gen   # 在 netconf-tool/ 下执行，两�
 
 ## Docker 镜像
 
-本仓库的 `Dockerfile` 构建**完整镜像**（Node 后端 + 前端 + Python + `yang-xml-gen`），因此要求以包含两个仓库的父目录作为构建上下文（`workspace/` 下同时有 `netconf-tool/` 与 `yang-xml-gen/`）：
+本仓库的 `Dockerfile` 构建**完整镜像**（Node 后端 + 前端 + Python + `yang-xml-gen`），因此要求以包含两个仓库的父目录作为构建上下文（`workspace/` 下同时有 `netconf-workbench/` 与 `yang-xml-gen/`）：
 
 ```bash
 cd workspace
-docker build -f netconf-tool/Dockerfile -t netconf-tool:latest .
-docker run -d --name netconf-tool -p 3001:3001 netconf-tool:latest
+docker build -f netconf-workbench/Dockerfile -t netconf-workbench:latest .
+docker run -d --name netconf-workbench -p 3001:3001 netconf-workbench:latest
 ```
 
 可选持久化：
 
 ```bash
-docker run -d --name netconf-tool -p 3001:3001 \
+docker run -d --name netconf-workbench -p 3001:3001 \
   -v "$PWD/netconf-data:/app/data" \
   -v "$PWD/yang-models-devices:/yang-xml-gen/models/devices" \
-  netconf-tool:latest
+  netconf-workbench:latest
 ```
 
 说明：
 
 - 当前 `Dockerfile` 的 Node 基础镜像指向内网 Harbor 镜像（`registry.example.com:8080/library/node:20-alpine`）。在公司网络之外构建时，请把两处 `FROM` 改为 `node:20-alpine` 或自己的镜像源。
-- `docker-compose.yml` 绑定的是内网仓库镜像（`registry.example.com:8080/library/netconf-tool:latest`）。本地开发请使用上面的 `docker build` / `docker run`，或修改它的 `image:` 字段。
+- `docker-compose.yml` 绑定的是内网仓库镜像（`registry.example.com:8080/library/netconf-workbench:latest`）。本地开发请使用上面的 `docker build` / `docker run`，或修改它的 `image:` 字段。
 
 ## 独立可执行文件
 
 ```bash
-npm run package:win     # → dist/netconf-tool-win-x64.exe
-npm run package:linux   # → dist/netconf-tool-linux-x64
-npm run package:mac     # → dist/netconf-tool-macos-x64
+npm run package:win     # → dist/netconf-workbench-win-x64.exe
+npm run package:linux   # → dist/netconf-workbench-linux-x64
+npm run package:mac     # → dist/netconf-workbench-macos-x64
 ```
 
 使用 `pkg` 打包，首次构建会下载对应平台的 Node 基础二进制。可执行文件内置前端和虚拟设备的演示 YANG 模型；YANG 插件仍需要 Python 3.10+ 以及可执行文件旁的 `yang-xml-gen/models` 目录（或直接使用 Docker 镜像获得完整环境）。Windows 下的启动脚本和打包步骤见 [`docs/WINDOWS-GUIDE.md`](docs/WINDOWS-GUIDE.md)。

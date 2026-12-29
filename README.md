@@ -1,11 +1,11 @@
-# Netconf Tool
+# NETCONF Workbench
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
 [![React](https://img.shields.io/badge/react-19-61dafb.svg)](https://react.dev)
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-plugin-optional)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-image)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-tool/pulls)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-workbench/pulls)
 
 A modern, browser-based **NETCONF workbench** for people learning NETCONF and engineers debugging real devices. Connect to NETCONF-over-SSH devices, send raw `<rpc>` requests, read formatted replies, subscribe to notifications, inspect datastores, and generate or parse XML from YANG models.
 
@@ -46,8 +46,8 @@ No hardware? No problem. A real NETCONF device is built in — an in-process SSH
 All core features (device management, RPC console, notifications, config viewer, built-in demo device) need only this repository:
 
 ```bash
-git clone https://github.com/jiahui-qin/netconf-tool.git
-cd netconf-tool
+git clone https://github.com/jiahui-qin/netconf-workbench.git
+cd netconf-workbench
 npm start
 ```
 
@@ -60,7 +60,7 @@ npm start
 
 Open **http://localhost:3001** — the virtual `demo-device` is already in the sidebar. Click **Connect** and explore.
 
-> This repository is private. Use SSH (`git clone git@github.com:jiahui-qin/netconf-tool.git`) or a GitHub token / credential helper for HTTPS.
+> This repository is private. Use SSH (`git clone git@github.com:jiahui-qin/netconf-workbench.git`) or a GitHub token / credential helper for HTTPS.
 
 ### Full mode
 
@@ -68,7 +68,7 @@ The optional YANG plugin lives in a separate repository. Keep the repositories s
 
 ```text
 workspace/
-├── netconf-tool/      # this repo
+├── netconf-workbench/      # this repo
 └── yang-xml-gen/    # YANG engine
 ```
 
@@ -77,7 +77,7 @@ cd workspace
 git clone https://github.com/jiahui-qin/yang-xml-gen.git
 python -m pip install -e yang-xml-gen
 
-cd netconf-tool
+cd netconf-workbench
 npm start
 ```
 
@@ -154,7 +154,7 @@ Open **http://localhost:5173**. Vite proxies `/api` and `/socket.io` to `http://
 ### Project layout
 
 ```text
-netconf-tool/
+netconf-workbench/
 ├── backend/
 │   ├── index.js                 # Express + Socket.io entry (single port)
 │   ├── src/
@@ -193,7 +193,7 @@ Zero config by default. Set variables in your shell, or put backend-only variabl
 | `SIM_DEVICE_FIRST_NOTIF_DELAY_MS` | `1000` | Delay before the first notification after subscribing (ms) |
 | `YANG_GEN_ENABLED` | `true` | Set `false` to disable the YANG plugin |
 | `YANG_GEN_PYTHON` | auto-detect | Python executable used by the YANG worker |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG models root (relative to `netconf-tool/`) |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG models root (relative to `netconf-workbench/`) |
 
 ```bash
 # bash
@@ -209,7 +209,7 @@ Location: [`jiahui-qin/yang-xml-gen`](https://github.com/jiahui-qin/yang-xml-gen
 
 ```bash
 python --version                    # needs 3.10+
-python -m pip install -e ../yang-xml-gen   # from netconf-tool/, with both repos side by side
+python -m pip install -e ../yang-xml-gen   # from netconf-workbench/, with both repos side by side
 ```
 
 Verify: `curl http://localhost:3001/api/yanggen/status` → `{"enabled":true,...}`. Restart the backend after installing the engine or importing new models.
@@ -225,34 +225,34 @@ The plugin is optional and lazy: without Python / `yang-xml-gen`, the rest of th
 
 ## Docker image
 
-Dockerfile builds the **full** image (Node backend + frontend + Python + `yang-xml-gen`), so it expects the two-repo workspace layout as its build context (`workspace/` containing `netconf-tool/` and `yang-xml-gen/`):
+Dockerfile builds the **full** image (Node backend + frontend + Python + `yang-xml-gen`), so it expects the two-repo workspace layout as its build context (`workspace/` containing `netconf-workbench/` and `yang-xml-gen/`):
 
 ```bash
 cd workspace
-docker build -f netconf-tool/Dockerfile -t netconf-tool:latest .
-docker run -d --name netconf-tool -p 3001:3001 netconf-tool:latest
+docker build -f netconf-workbench/Dockerfile -t netconf-workbench:latest .
+docker run -d --name netconf-workbench -p 3001:3001 netconf-workbench:latest
 ```
 
 Optional persistence:
 
 ```bash
-docker run -d --name netconf-tool -p 3001:3001 \
+docker run -d --name netconf-workbench -p 3001:3001 \
   -v "$PWD/netconf-data:/app/data" \
   -v "$PWD/yang-models-devices:/yang-xml-gen/models/devices" \
-  netconf-tool:latest
+  netconf-workbench:latest
 ```
 
 Notes:
 
 - The bundled `Dockerfile` currently pulls its Node base image from an internal Harbor mirror (`registry.example.com:8080/library/node:20-alpine`). Outside that network, point the two `FROM` lines at `node:20-alpine` or your own mirror.
-- `docker-compose.yml` is wired to an internal registry image (`registry.example.com:8080/library/netconf-tool:latest`). For local development use `docker build` / `docker run` above, or edit its `image:` field.
+- `docker-compose.yml` is wired to an internal registry image (`registry.example.com:8080/library/netconf-workbench:latest`). For local development use `docker build` / `docker run` above, or edit its `image:` field.
 
 ## Standalone binaries
 
 ```bash
-npm run package:win     # → dist/netconf-tool-win-x64.exe
-npm run package:linux   # → dist/netconf-tool-linux-x64
-npm run package:mac     # → dist/netconf-tool-macos-x64
+npm run package:win     # → dist/netconf-workbench-win-x64.exe
+npm run package:linux   # → dist/netconf-workbench-linux-x64
+npm run package:mac     # → dist/netconf-workbench-macos-x64
 ```
 
 Built with `pkg`; the first build downloads the target Node base binary. Binaries bundle the frontend and the built-in demo YANG schemas. The YANG plugin still requires Python 3.10+ and a `yang-xml-gen/models` directory next to the executable (or use the Docker image for a batteries-included deployment). See [`docs/WINDOWS-GUIDE.md`](docs/WINDOWS-GUIDE.md) for Windows-specific steps and batch/PowerShell helpers.

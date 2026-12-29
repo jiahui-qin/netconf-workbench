@@ -2,13 +2,13 @@ const fs = require('fs');
 const path = require('path');
 
 console.log('========================================');
-console.log('   Netconf Tool - 创建发布包');
+console.log('   NETCONF Workbench - 创建发布包');
 console.log('========================================');
 console.log();
 
 const VERSION = '1.0.0';
 const RELEASE_DIR = 'release';
-const PACKAGE_NAME = `netconf-tool-windows-${VERSION}`;
+const PACKAGE_NAME = `netconf-workbench-windows-${VERSION}`;
 const WORKSPACE_DIR = '/workspace';
 
 // 清理旧的发布目录
@@ -80,9 +80,9 @@ console.log();
 // 创建快速启动脚本
 console.log('[步骤 4/6] 创建快速启动脚本...');
 const quickStartScript = `@echo off
-echo Netconf Tool - 快速开始
+echo NETCONF Workbench - 快速开始
 echo.
-echo 请按任意键启动 Netconf Tool...
+echo 请按任意键启动 NETCONF Workbench...
 pause >nul
 call run-package.bat
 `;
@@ -92,7 +92,7 @@ console.log();
 
 // 创建说明文件
 console.log('[步骤 5/6] 创建使用说明...');
-const readmeText = `Netconf Tool - Windows发布包
+const readmeText = `NETCONF Workbench - Windows发布包
 =========================
 
 注意: 此发布包尚未包含 exe 文件。

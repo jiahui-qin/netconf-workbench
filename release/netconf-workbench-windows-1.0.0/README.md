@@ -1,4 +1,4 @@
-# Netconf Tool
+# NETCONF Workbench
 
 一个现代化的Netconf设备管理工具，支持多连接管理、实时心跳监控、通知订阅、消息发送和配置管理。
 
@@ -150,9 +150,9 @@ npm run package:mac
 1. 进入 `dist/` 目录
 2. 确保 `dist/` 文件夹下有 `dist/` 子文件夹（包含前端构建文件）
 3. 运行对应的可执行文件：
-   - Windows: `netconf-tool.exe`
-   - Linux: `./netconf-tool`
-   - macOS: `./netconf-tool`
+   - Windows: `netconf-workbench.exe`
+   - Linux: `./netconf-workbench`
+   - macOS: `./netconf-workbench`
 
 > 💡 **Windows用户特别说明：** 建议使用 `scripts/` 目录下的 `create-release.bat` 脚本来创建完整的发布包，这样会包含启动脚本和文档，使用更方便。
 
@@ -167,7 +167,7 @@ npm run docker:build
 或者手动构建：
 
 ```bash
-docker build -t netconf-tool .
+docker build -t netconf-workbench .
 ```
 
 #### 运行Docker容器
@@ -179,7 +179,7 @@ npm run docker:run
 或者手动运行：
 
 ```bash
-docker run -d -p 3001:3001 --name netconf-tool netconf-tool
+docker run -d -p 3001:3001 --name netconf-workbench netconf-workbench
 ```
 
 #### 使用Docker Compose

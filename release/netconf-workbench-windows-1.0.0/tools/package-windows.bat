@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo    Netconf Tool - Windows打包脚本
+echo    NETCONF Workbench - Windows打包脚本
 echo ========================================
 echo.
 
@@ -89,7 +89,7 @@ if not exist "dist" mkdir dist
 if not exist "dist\dist" mkdir dist\dist
 
 REM 复制可执行文件
-for %%f in (dist\netconf-tool*.exe) do (
+for %%f in (dist\netconf-workbench*.exe) do (
     if exist "%%f" (
         copy "%%f" "dist\" >nul
         echo [信息] 已复制 %%~nxf
@@ -112,12 +112,12 @@ echo.
 echo 输出目录: dist\
 echo.
 echo 发布包包含:
-echo   - netconf-tool-win.exe (可执行文件)
+echo   - netconf-workbench-win.exe (可执行文件)
 echo   - dist\ (前端资源目录)
 echo.
 echo 使用方法:
 echo   1. 进入 dist 目录
-echo   2. 双击运行 netconf-tool-win.exe
+echo   2. 双击运行 netconf-workbench-win.exe
 echo   3. 浏览器访问 http://localhost:3001
 echo.
 pause

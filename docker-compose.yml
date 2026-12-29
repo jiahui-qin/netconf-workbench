@@ -1,4 +1,4 @@
-# docker-compose 部署 netconf-tool
+# docker-compose 部署 netconf-workbench
 #
 # 持久化两份东西到宿主机，容器重建/升级后设备列表与设备私有 YANG 模型都不丢：
 #
@@ -12,9 +12,9 @@
 # 升级：docker-compose pull && docker-compose up -d
 
 services:
-  netconf-tool:
-    image: registry.example.com:8080/library/netconf-tool:latest
-    container_name: netconf-tool
+  netconf-workbench:
+    image: registry.example.com:8080/library/netconf-workbench:latest
+    container_name: netconf-workbench
     ports:
       - "3001:3001"
     environment:

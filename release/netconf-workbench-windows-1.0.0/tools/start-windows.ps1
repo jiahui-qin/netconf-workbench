@@ -1,4 +1,4 @@
-# Netconf Tool - PowerShell启动脚本
+# NETCONF Workbench - PowerShell启动脚本
 #Requires -Version 5.1
 
 param(
@@ -6,11 +6,11 @@ param(
 )
 
 if ($Help) {
-    Write-Host "Netconf Tool - PowerShell启动脚本"
+    Write-Host "NETCONF Workbench - PowerShell启动脚本"
     Write-Host ""
     Write-Host "用法: .\start-windows.ps1"
     Write-Host ""
-    Write-Host "说明: 自动检查环境并启动Netconf Tool"
+    Write-Host "说明: 自动检查环境并启动NETCONF Workbench"
     exit 0
 }
 
@@ -19,7 +19,7 @@ if ($Help) {
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "   Netconf Tool - PowerShell启动脚本" -ForegroundColor Cyan
+Write-Host "   NETCONF Workbench - PowerShell启动脚本" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -78,7 +78,7 @@ if (-not (Test-Path "backend\node_modules")) {
 }
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "   正在启动 Netconf Tool..." -ForegroundColor Green
+Write-Host "   正在启动 NETCONF Workbench..." -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "[提示] 应用将在 http://localhost:3001 启动" -ForegroundColor Yellow

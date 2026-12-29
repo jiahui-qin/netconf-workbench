@@ -1,13 +1,13 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo    Netconf Tool - 创建Windows发布包
+echo    NETCONF Workbench - 创建Windows发布包
 echo ========================================
 echo.
 
 set VERSION=1.0.0
 set RELEASE_DIR=release
-set PACKAGE_NAME=netconf-tool-windows-%VERSION%
+set PACKAGE_NAME=netconf-workbench-windows-%VERSION%
 
 REM 清理旧的发布目录
 if exist "%RELEASE_DIR%" (
@@ -79,10 +79,10 @@ set PKG_PATH=%RELEASE_DIR%\%PACKAGE_NAME%
 mkdir "%PKG_PATH%"
 
 REM 复制可执行文件
-if exist "dist\netconf-tool-win-x64.exe" (
-    copy "dist\netconf-tool-win-x64.exe" "%PKG_PATH%\" >nul
-) else if exist "dist\netconf-tool.exe" (
-    copy "dist\netconf-tool.exe" "%PKG_PATH%\" >nul
+if exist "dist\netconf-workbench-win-x64.exe" (
+    copy "dist\netconf-workbench-win-x64.exe" "%PKG_PATH%\" >nul
+) else if exist "dist\netconf-workbench.exe" (
+    copy "dist\netconf-workbench.exe" "%PKG_PATH%\" >nul
 )
 
 REM 复制前端资源
@@ -100,9 +100,9 @@ if exist "docs\WINDOWS-GUIDE.md" (
 
 REM 创建快速启动说明
 echo @echo off > "%PKG_PATH%\快速开始.bat"
-echo echo Netconf Tool - 快速开始 >> "%PKG_PATH%\快速开始.bat"
+echo echo NETCONF Workbench - 快速开始 >> "%PKG_PATH%\快速开始.bat"
 echo echo. >> "%PKG_PATH%\快速开始.bat"
-echo echo 请按任意键启动 Netconf Tool... >> "%PKG_PATH%\快速开始.bat"
+echo echo 请按任意键启动 NETCONF Workbench... >> "%PKG_PATH%\快速开始.bat"
 echo pause ^>nul >> "%PKG_PATH%\快速开始.bat"
 echo call run-package.bat >> "%PKG_PATH%\快速开始.bat"
 
@@ -130,7 +130,7 @@ echo 发布目录: %RELEASE_DIR%\
 echo 发布包名: %PACKAGE_NAME%\
 echo.
 echo 发布包内容:
-echo   - netconf-tool-win-x64.exe
+echo   - netconf-workbench-win-x64.exe
 echo   - dist\ (前端资源)
 echo   - run-package.bat
 echo   - 快速开始.bat
