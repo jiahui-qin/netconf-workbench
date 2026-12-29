@@ -1,7 +1,7 @@
 /**
  * YANG-XML-Gen 插件 —— Python 常驻 worker 管理器
  *
- * 在 netconfSub 后端进程内 spawn 一个常驻的 `yang_xml_gen.rpc_worker`
+ * 在 netconf-tool 后端进程内 spawn 一个常驻的 `yang_xml_gen.rpc_worker`
  * 子进程，通过 stdin/stdout 的换行分隔 JSON-RPC 通信。worker 启动时
  * 一次性构造 `Loader(models_dir)`（解析+校验 124 个 YANG 模型，耗时
  * 数百毫秒到秒级），后续每个请求只走内存里的 schema，毫秒级返回。
@@ -46,7 +46,7 @@ function resolveModelsDir() {
     return path.join(path.dirname(process.execPath), 'yang-xml-gen', 'models');
   }
   // backend/src/plugins/yanggen/ -> backend/src/plugins -> backend/src ->
-  //   backend -> netconfSub -> netconf (repo root) -> yang-xml-gen/models
+  //   backend -> netconf-tool -> netconf (repo root) -> yang-xml-gen/models
   return path.join(__dirname, '..', '..', '..', '..', '..', 'yang-xml-gen', 'models');
 }
 

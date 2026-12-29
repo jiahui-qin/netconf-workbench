@@ -5,7 +5,7 @@
 [![React](https://img.shields.io/badge/react-19-61dafb.svg)](https://react.dev)
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-plugin-optional)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-image)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconfSub/pulls)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-tool/pulls)
 
 A modern, browser-based **NETCONF workbench** for people learning NETCONF and engineers debugging real devices. Connect to NETCONF-over-SSH devices, send raw `<rpc>` requests, read formatted replies, subscribe to notifications, inspect datastores, and generate or parse XML from YANG models.
 
@@ -46,8 +46,8 @@ No hardware? No problem. A real NETCONF device is built in — an in-process SSH
 All core features (device management, RPC console, notifications, config viewer, built-in demo device) need only this repository:
 
 ```bash
-git clone https://github.com/jiahui-qin/netconfSub.git
-cd netconfSub
+git clone https://github.com/jiahui-qin/netconf-tool.git
+cd netconf-tool
 npm start
 ```
 
@@ -60,7 +60,7 @@ npm start
 
 Open **http://localhost:3001** — the virtual `demo-device` is already in the sidebar. Click **Connect** and explore.
 
-> This repository is private. Use SSH (`git clone git@github.com:jiahui-qin/netconfSub.git`) or a GitHub token / credential helper for HTTPS.
+> This repository is private. Use SSH (`git clone git@github.com:jiahui-qin/netconf-tool.git`) or a GitHub token / credential helper for HTTPS.
 
 ### Full mode
 
@@ -68,7 +68,7 @@ The optional YANG plugin lives in a separate repository. Keep the repositories s
 
 ```text
 workspace/
-├── netconfSub/      # this repo
+├── netconf-tool/      # this repo
 └── yang-xml-gen/    # YANG engine
 ```
 
@@ -77,7 +77,7 @@ cd workspace
 git clone https://github.com/jiahui-qin/yang-xml-gen.git
 python -m pip install -e yang-xml-gen
 
-cd netconfSub
+cd netconf-tool
 npm start
 ```
 
@@ -154,7 +154,7 @@ Open **http://localhost:5173**. Vite proxies `/api` and `/socket.io` to `http://
 ### Project layout
 
 ```text
-netconfSub/
+netconf-tool/
 ├── backend/
 │   ├── index.js                 # Express + Socket.io entry (single port)
 │   ├── src/
@@ -193,7 +193,7 @@ Zero config by default. Set variables in your shell, or put backend-only variabl
 | `SIM_DEVICE_FIRST_NOTIF_DELAY_MS` | `1000` | Delay before the first notification after subscribing (ms) |
 | `YANG_GEN_ENABLED` | `true` | Set `false` to disable the YANG plugin |
 | `YANG_GEN_PYTHON` | auto-detect | Python executable used by the YANG worker |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG models root (relative to `netconfSub/`) |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG models root (relative to `netconf-tool/`) |
 
 ```bash
 # bash
@@ -209,7 +209,7 @@ Location: [`jiahui-qin/yang-xml-gen`](https://github.com/jiahui-qin/yang-xml-gen
 
 ```bash
 python --version                    # needs 3.10+
-python -m pip install -e ../yang-xml-gen   # from netconfSub/, with both repos side by side
+python -m pip install -e ../yang-xml-gen   # from netconf-tool/, with both repos side by side
 ```
 
 Verify: `curl http://localhost:3001/api/yanggen/status` → `{"enabled":true,...}`. Restart the backend after installing the engine or importing new models.
@@ -225,11 +225,11 @@ The plugin is optional and lazy: without Python / `yang-xml-gen`, the rest of th
 
 ## Docker image
 
-Dockerfile builds the **full** image (Node backend + frontend + Python + `yang-xml-gen`), so it expects the two-repo workspace layout as its build context (`workspace/` containing `netconfSub/` and `yang-xml-gen/`):
+Dockerfile builds the **full** image (Node backend + frontend + Python + `yang-xml-gen`), so it expects the two-repo workspace layout as its build context (`workspace/` containing `netconf-tool/` and `yang-xml-gen/`):
 
 ```bash
 cd workspace
-docker build -f netconfSub/Dockerfile -t netconf-tool:latest .
+docker build -f netconf-tool/Dockerfile -t netconf-tool:latest .
 docker run -d --name netconf-tool -p 3001:3001 netconf-tool:latest
 ```
 

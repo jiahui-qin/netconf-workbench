@@ -5,7 +5,7 @@
 [![React](https://img.shields.io/badge/react-19-61dafb.svg)](https://react.dev)
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-插件可选)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-镜像)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconfSub/pulls)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-tool/pulls)
 
 一个现代化的浏览器端 **NETCONF 工作台**，面向 NETCONF 初学者和调试真实设备的工程师。支持通过 SSH 连接 NETCONF 设备、发送原始 `<rpc>` 请求、格式化查看回包、订阅通知、查看数据存储，以及基于 YANG 模型生成或解析 XML。
 
@@ -46,8 +46,8 @@
 设备管理、RPC 控制台、通知订阅、配置查看和内置虚拟设备等核心功能只需要本仓库：
 
 ```bash
-git clone https://github.com/jiahui-qin/netconfSub.git
-cd netconfSub
+git clone https://github.com/jiahui-qin/netconf-tool.git
+cd netconf-tool
 npm start
 ```
 
@@ -60,7 +60,7 @@ npm start
 
 打开 **http://localhost:3001**——侧边栏里已经有一台虚拟设备 `demo-device`，点「连接」即可开始体验。
 
-> 本仓库为私有仓库：HTTPS 克隆需 GitHub 凭据，或改用 SSH：`git clone git@github.com:jiahui-qin/netconfSub.git`。
+> 本仓库为私有仓库：HTTPS 克隆需 GitHub 凭据，或改用 SSH：`git clone git@github.com:jiahui-qin/netconf-tool.git`。
 
 ### 完整模式
 
@@ -68,7 +68,7 @@ npm start
 
 ```text
 workspace/
-├── netconfSub/      # 本仓库
+├── netconf-tool/      # 本仓库
 └── yang-xml-gen/    # YANG 引擎
 ```
 
@@ -77,7 +77,7 @@ cd workspace
 git clone https://github.com/jiahui-qin/yang-xml-gen.git
 python -m pip install -e yang-xml-gen
 
-cd netconfSub
+cd netconf-tool
 npm start
 ```
 
@@ -154,7 +154,7 @@ npm run dev:frontend
 ### 项目结构
 
 ```text
-netconfSub/
+netconf-tool/
 ├── backend/
 │   ├── index.js                 # Express + Socket.io 入口（单端口）
 │   ├── src/
@@ -193,7 +193,7 @@ netconfSub/
 | `SIM_DEVICE_FIRST_NOTIF_DELAY_MS` | `1000` | 订阅后首条通知的延迟（毫秒） |
 | `YANG_GEN_ENABLED` | `true` | 设 `false` 关闭 YANG 插件 |
 | `YANG_GEN_PYTHON` | 自动探测 | YANG worker 使用的 Python 可执行文件 |
-| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG 模型根目录（相对 `netconfSub/`） |
+| `YANG_GEN_MODELS_DIR` | `../yang-xml-gen/models` | YANG 模型根目录（相对 `netconf-tool/`） |
 
 ```bash
 # bash
@@ -209,7 +209,7 @@ $env:PORT=8080; npm start
 
 ```bash
 python --version                    # 需要 3.10+
-python -m pip install -e ../yang-xml-gen   # 在 netconfSub/ 下执行，两个仓库并列放置
+python -m pip install -e ../yang-xml-gen   # 在 netconf-tool/ 下执行，两个仓库并列放置
 ```
 
 验证：`curl http://localhost:3001/api/yanggen/status` → `{"enabled":true,...}`。安装引擎或导入新模型后请重启后端。
@@ -225,11 +225,11 @@ python -m pip install -e ../yang-xml-gen   # 在 netconfSub/ 下执行，两个�
 
 ## Docker 镜像
 
-本仓库的 `Dockerfile` 构建**完整镜像**（Node 后端 + 前端 + Python + `yang-xml-gen`），因此要求以包含两个仓库的父目录作为构建上下文（`workspace/` 下同时有 `netconfSub/` 与 `yang-xml-gen/`）：
+本仓库的 `Dockerfile` 构建**完整镜像**（Node 后端 + 前端 + Python + `yang-xml-gen`），因此要求以包含两个仓库的父目录作为构建上下文（`workspace/` 下同时有 `netconf-tool/` 与 `yang-xml-gen/`）：
 
 ```bash
 cd workspace
-docker build -f netconfSub/Dockerfile -t netconf-tool:latest .
+docker build -f netconf-tool/Dockerfile -t netconf-tool:latest .
 docker run -d --name netconf-tool -p 3001:3001 netconf-tool:latest
 ```
 

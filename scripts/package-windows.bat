@@ -102,14 +102,14 @@ xcopy /E /I /Y "backend\dist" "dist\dist" >nul
 REM 复制 YANG 模型目录（YANG 插件 worker 需要读取这些 .yang 文件，
 REM 且 get-schema 导入会向此目录写入新模型，故必须以可写形式放在 exe 旁，
 REM 不能打进 pkg 只读快照。resolveModelsDir 在 pkg 环境下查找 <exe-dir>/yang-xml-gen/models。
-REM yang-xml-gen 是 netconfSub 的同级目录，故从项目根（netconfSub）用 ..\ 引用）
+REM yang-xml-gen 是 netconf-tool 的同级目录，故从项目根（netconf-tool）用 ..\ 引用）
 if exist "..\yang-xml-gen\models" (
     if not exist "dist\yang-xml-gen\models" mkdir "dist\yang-xml-gen\models"
     xcopy /E /I /Y "..\yang-xml-gen\models" "dist\yang-xml-gen\models" >nul
     echo [信息] 已复制 YANG 模型目录
 ) else (
     echo [警告] 未找到 ..\yang-xml-gen\models 目录，YANG 插件在发布包中将不可用
-    echo        请确认 yang-xml-gen 项目位于 netconfSub 同级目录
+    echo        请确认 yang-xml-gen 项目位于 netconf-tool 同级目录
 )
 
 REM 复制启动脚本
