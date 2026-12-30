@@ -85,11 +85,11 @@ const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
     >
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 text-purple-500 animate-spin" />
+          <Loader2 className="h-8 w-8 text-violet-600 animate-spin" />
           <span className="ml-3 text-text-muted">{t('heartbeat.loading')}</span>
         </div>
       ) : error ? (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm">
           {error}
         </div>
       ) : history.length === 0 ? (
@@ -122,16 +122,16 @@ const HeartbeatHistoryModal = ({ deviceId, onClose }) => {
                   ? 'bg-amber-400'
                   : 'bg-green-500';
               const labelCls = isError
-                ? 'text-red-400'
+                ? 'text-red-600'
                 : isWarning
-                  ? 'text-amber-400'
+                  ? 'text-amber-700'
                   : 'text-text-soft';
               const labelKey = isError ? 'heartbeat.statusError' : isWarning ? 'heartbeat.statusWarning' : 'heartbeat.statusOk';
               const label = t(labelKey);
               const title = isError ? 'error' : isWarning ? 'warning' : 'ok';
               const msgCls = isError
-                ? 'text-red-400/90'
-                : 'text-amber-400/90';
+                ? 'text-red-600/90'
+                : 'text-amber-700/90';
               return (
                 <li
                   key={`${entry.timestamp}-${idx}`}

@@ -108,7 +108,7 @@ curl http://localhost:3001/api/yanggen/status
 - **配置查看** — 读取 `running` / `candidate` / `startup` 数据存储，支持 subtree filter，结果可一键解析为 JSON。
 - **YANG 插件（可选）** — 基于 YANG 模型生成 `edit-config` / `get-config` / `get` / `rpc` / 裸 XML，反向解析回包，按 YANG 叶子类型约束校验取值，并通过 RFC 6022 `<get-schema>` 从设备拉取模型，在线预览或打包下载 ZIP。由懒启动的 Python worker 驱动。
 - **演示用 YANG 模型** — 虚拟设备内置一个小而完整的 `demo-device` 模块（设备信息、接口、系统），字段少、命名直白、可随意修改，适合上手。
-- **克制的本地小工具** — 单端口部署、中英文运行时切换、5 套主题，支持 Docker 镜像或独立可执行文件（Windows / Linux / macOS）。
+- **克制的本地小工具** — 单端口部署、中英文运行时切换、单一清爽亮色主题，支持 Docker 镜像或独立可执行文件（Windows / Linux / macOS）。
 
 ## 使用截图
 

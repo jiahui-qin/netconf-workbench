@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import {
-  ArrowRight, Plus, CheckCircle2, Bell, Server, MessageSquare,
+  Plus, CheckCircle2, Bell, Server, MessageSquare,
   Settings, Globe, Loader2, Clock, Cpu, Activity, ChevronRight,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { useI18n } from '../context/I18nContext';
+import BrandMark from '../components/BrandMark';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -138,26 +139,22 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
   return (
     <div className="h-full overflow-auto">
       {/* Hero 区 */}
-      <div className="relative mb-8 rounded-3xl overflow-hidden border border-line-soft/70 shadow-md slide-in">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 via-purple-600/10 to-transparent"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgb(var(--c-accent)/0.15),transparent_60%)]"></div>
-        <div className="relative p-8 md:p-10">
+      <div className="hero-surface relative mb-8 rounded-3xl overflow-hidden border border-line/70 slide-in">
+        <div className="relative p-6 md:p-8">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-md">
-                <ArrowRight className="h-7 w-7 text-white" strokeWidth={2.5} />
-              </div>
+              <BrandMark className="h-12 w-12" />
               <div>
-                <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
+                <h1 className="text-[28px] md:text-[34px] font-semibold tracking-tight text-text leading-tight">
                   {t('home.brand')}
                 </h1>
-                <p className="text-text-soft text-sm md:text-base mt-1">
+                <p className="text-text-soft text-sm md:text-[15px] mt-1.5 max-w-xl leading-relaxed">
                   {t('home.sub')}
                 </p>
               </div>
             </div>
             {/* 顶栏时钟：实时刷新，给首页一个「活着」的感觉 */}
-            <div className="flex items-center gap-2 px-4 py-2 bg-app/60 backdrop-blur rounded-full border border-line-soft/70">
+            <div className="flex items-center gap-2 px-4 py-2 bg-surface/80 rounded-full border border-line/70 shadow-xs">
               <Clock className="w-4 h-4 text-accent" strokeWidth={2} />
               <span className="text-sm font-mono text-text-soft tabular-nums">
                 {now.toLocaleTimeString()}
@@ -165,8 +162,8 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 mt-5">
-            <span className="inline-flex items-center gap-2 px-4 py-2 bg-app/60 backdrop-blur rounded-full border border-line-soft/70">
+          <div className="flex flex-wrap items-center gap-3 mt-6">
+            <span className="inline-flex items-center gap-2 px-4 py-2 bg-surface/80 rounded-full border border-line/70 shadow-xs">
               <span className={cn(
                 'w-2.5 h-2.5 rounded-full',
                 connectedCount > 0 ? 'bg-green-400 animate-pulse' : 'bg-text-muted',
@@ -175,7 +172,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
                 {loading ? t('home.loadingStats') : t('home.statsConnected', { c: connectedCount, t: totalCount })}
               </span>
             </span>
-            <button onClick={onManageDevices} className="btn btn-success btn-md rounded-full">
+            <button onClick={onManageDevices} className="btn btn-primary btn-md rounded-full">
               <Plus className="h-4 w-4" strokeWidth={2.4} />
               <span>{t('home.manageDevices')}</span>
             </button>
@@ -187,12 +184,17 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
             <div className={cn(
               'mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 rounded-2xl border',
               selectedDevice.status === 'connected'
-                ? 'bg-green-500/5 border-green-500/25'
-                : 'bg-surface/40 border-line-soft/70',
+                ? 'bg-emerald-50/70 border-emerald-200/80'
+                : 'bg-surface/70 border-line/70',
             )}>
               <div className="flex items-center gap-2">
                 <span className={cn('w-2 h-2 rounded-full', getStatusColor(selectedDevice.status))}></span>
                 <span className="text-sm font-semibold text-text">{selectedDevice.id}</span>
+                {selectedDevice.virtual && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200/80 leading-none">
+                    {t('sidebar.demoBadge')}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-text-muted">
                 <Globe className="w-3.5 h-3.5" strokeWidth={2} />
@@ -200,7 +202,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
               </div>
               {selectedUptime && (
                 <div className="flex items-center gap-1.5 text-xs text-text-muted">
-                  <Activity className="w-3.5 h-3.5 text-green-400" strokeWidth={2} />
+                  <Activity className="w-3.5 h-3.5 text-emerald-700" strokeWidth={2} />
                   <span>{t('home.uptime', { d: selectedUptime })}</span>
                 </div>
               )}
@@ -225,21 +227,21 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
         <StatCard
           label={t('home.statTotal')}
           value={loading ? '—' : totalCount}
-          accent="from-blue-500 to-cyan-500"
+          tint="blue"
           Icon={Server}
           sub={t('home.statTotalSub')}
         />
         <StatCard
           label={t('home.statConnected')}
           value={loading ? '—' : connectedCount}
-          accent="from-green-500 to-emerald-500"
+          tint="green"
           Icon={CheckCircle2}
           sub={t('home.statConnectedSub')}
         />
         <StatCard
           label={t('home.statNotif')}
           value={loading ? '—' : notificationCount}
-          accent="from-purple-500 to-pink-500"
+          tint="purple"
           Icon={Bell}
           sub={t('home.statNotifSub')}
         />
@@ -314,7 +316,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 shrink-0 rounded-lg bg-purple-500/15 flex items-center justify-center">
-                    <Bell className="w-4 h-4 text-purple-400" strokeWidth={2.2} />
+                    <Bell className="w-4 h-4 text-violet-600" strokeWidth={2.2} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -369,8 +371,8 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
                   className={cn(
                     'relative bg-surface rounded-2xl p-5 border transition-all duration-200',
                     isSelected
-                      ? 'border-accent shadow-glow-accent'
-                      : 'border-line-soft/70 hover:border-accent/40 hover:shadow-md',
+                      ? 'border-accent/60 bg-accent/[0.035] shadow-sm'
+                      : 'border-line/70 hover:border-accent/40 hover:shadow-sm',
                   )}
                 >
                   {isSelected && <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r bg-accent"></div>}
@@ -381,11 +383,16 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
                         getStatusColor(device.status),
                       )}></span>
                       <h3 className="font-semibold text-text text-base">{device.id}</h3>
+                      {device.virtual && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200/80 leading-none">
+                          {t('sidebar.demoBadge')}
+                        </span>
+                      )}
                     </div>
                     {isConnected ? (
                       <button
                         onClick={() => handleQuickSelect(device)}
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-accent-soft btn-sm"
                       >
                         {t('home.selectOpen')}
                       </button>
@@ -412,7 +419,7 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
                     )}
                     {uptime && (
                       <span className="inline-flex items-center gap-1">
-                        <Activity className="w-3.5 h-3.5 text-green-400" strokeWidth={2} />
+                        <Activity className="w-3.5 h-3.5 text-emerald-700" strokeWidth={2} />
                         {t('home.uptime', { d: uptime })}
                       </span>
                     )}
@@ -433,53 +440,52 @@ const HomePage = ({ onManageDevices, onNavigate, onSelectDevice, selectedDeviceI
   );
 };
 
-// 区段小标题：左侧渐变小色条 + 文字
+// 区段小标题：细色条 + 标题
 const SectionHeading = ({ children }) => (
-  <h2 className="text-lg font-semibold text-text-soft mb-4 flex items-center gap-2">
-    <span className="w-1.5 h-5 rounded bg-gradient-to-b from-blue-500 to-purple-500"></span>
+  <h2 className="text-[15px] font-semibold tracking-tight text-text mb-3.5 flex items-center gap-2">
+    <span className="w-1 h-4 rounded-full bg-accent"></span>
     <span>{children}</span>
   </h2>
 );
 
-// 统计卡片：lucide 图标 + 渐变图标底
-const StatCard = ({ label, value, sub, accent, Icon }) => (
-  <div className="card p-5">
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-xs uppercase tracking-wider text-text-muted font-medium">{label}</p>
-        <p className="text-3xl font-bold text-text mt-1">{value}</p>
-        {sub && <p className="text-xs text-text-muted mt-1">{sub}</p>}
+// 柔和语义色底（亮色主题）
+const TINTS = {
+  green:   'bg-emerald-50 text-emerald-600 border-emerald-100',
+  blue:    'bg-blue-50 text-blue-600 border-blue-100',
+  emerald: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+  purple:  'bg-violet-50 text-violet-600 border-violet-100',
+};
+
+// 统计卡片：柔和图标底色 + 大数字
+const StatCard = ({ label, value, sub, tint = 'blue', Icon }) => (
+  <div className="card p-5 hover:shadow-md">
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-[11px] uppercase tracking-[0.12em] text-text-muted font-semibold">{label}</p>
+        <p className="text-[32px] leading-none font-semibold tracking-tight text-text mt-2 tabular-nums">{value}</p>
+        {sub && <p className="text-xs text-text-muted mt-2">{sub}</p>}
       </div>
-      <div className={cn(
-        'w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center shadow-md',
-        accent,
-      )}>
-        <Icon className="w-6 h-6 text-white" strokeWidth={2.2} />
+      <div className={cn('w-11 h-11 shrink-0 rounded-2xl border flex items-center justify-center', TINTS[tint] || TINTS.blue)}>
+        <Icon className="w-5 h-5" strokeWidth={2.1} />
       </div>
     </div>
   </div>
 );
 
-// 快捷入口卡片：tint 控制色调，hover 微抬升
-const TINTS = {
-  green:   'bg-green-500/10 border-green-500/25 text-green-400',
-  blue:    'bg-blue-500/10 border-blue-500/25 text-blue-400',
-  emerald: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400',
-  purple:  'bg-purple-500/10 border-purple-500/25 text-purple-400',
-};
+// 快捷入口卡片：hover 微抬升 + 箭头提示
 const ActionCard = ({ title, desc, tint = 'blue', Icon, onClick }) => (
   <button
     onClick={onClick}
-    className="text-left bg-surface rounded-2xl p-5 border border-line-soft/70 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-line group"
+    className="text-left bg-surface rounded-2xl p-4 border border-line/70 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-accent/40 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
   >
-    <div className={cn(
-      'w-10 h-10 rounded-xl flex items-center justify-center mb-3 border transition-colors',
-      TINTS[tint],
-    )}>
-      <Icon className="w-5 h-5" strokeWidth={2.2} />
+    <div className="flex items-start justify-between mb-3">
+      <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center border transition-colors', TINTS[tint])}>
+        <Icon className="w-5 h-5" strokeWidth={2.1} />
+      </div>
+      <ChevronRight className="w-4 h-4 text-text-disabled opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" strokeWidth={2.2} />
     </div>
     <h3 className="font-semibold text-text text-sm mb-1">{title}</h3>
-    <p className="text-xs text-text-soft/80 leading-relaxed">{desc}</p>
+    <p className="text-xs text-text-muted leading-relaxed" style={{ textWrap: 'balance' }}>{desc}</p>
   </button>
 );
 

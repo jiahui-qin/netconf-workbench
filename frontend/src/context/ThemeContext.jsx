@@ -1,57 +1,31 @@
-// 多主题 Context：管理当前主题、持久化到 localStorage、应用到 document.documentElement[data-theme]。
-//
-// 主题 ID 必须与 index.css 里的 [data-theme="..."] 选择器一一对应。
-// Monaco 编辑器主题由 monacoThemes.js 按 themeId 映射，各 Editor 组件通过
-// useTheme() 拿到 themeId 后传给 <Editor theme={...} />。
-//
-import { createContext, useContext, useEffect, useState } from 'react';
+// 单一亮色主题 Context。
+// 仍保留 useTheme() 的 { theme, setTheme, themes } 接口，页面与 Monaco 编辑器
+// 无需感知主题切换逻辑；theme 恒为 'light'。
+import { createContext, useContext, useEffect } from 'react';
 
 export const THEMES = [
-  { id: 'dark',      label: 'Dark',      swatch: '#0f172a' },
-  { id: 'light',     label: 'Light',     swatch: '#f9fafb' },
-  { id: 'midnight',  label: 'Midnight',  swatch: '#030306' },
-  { id: 'nord',      label: 'Nord',      swatch: '#2e3440' },
-  { id: 'solarized', label: 'Solarized', swatch: '#002b36' },
+  { id: 'light', label: 'Light', swatch: '#f8fafc' },
 ];
 
-const STORAGE_KEY = 'netconf-theme';
-const DEFAULT_THEME = 'dark';
-
 const ThemeContext = createContext({
-  theme: DEFAULT_THEME,
+  theme: 'light',
   setTheme: () => {},
   themes: THEMES,
 });
 
-function readStoredTheme() {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    if (v && THEMES.some((t) => t.id === v)) return v;
-  } catch (_) {
-    // localStorage 不可用时静默回退默认
-  }
-  return DEFAULT_THEME;
-}
-
 export const ThemeProvider = ({ children }) => {
-  const [theme, setThemeState] = useState(readStoredTheme);
-
-  // 主题变化时同步到 <html data-theme> 和 localStorage
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-theme', 'light');
     try {
-      localStorage.setItem(STORAGE_KEY, theme);
+      // 清理旧版本遗留的主题偏好，避免回到已移除的暗色主题
+      localStorage.removeItem('netconf-theme');
     } catch (_) {
-      // 忽略写入失败（隐私模式等）
+      // 隐私模式等场景忽略
     }
-  }, [theme]);
-
-  const setTheme = (id) => {
-    if (THEMES.some((t) => t.id === id)) setThemeState(id);
-  };
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, themes: THEMES }}>
+    <ThemeContext.Provider value={{ theme: 'light', setTheme: () => {}, themes: THEMES }}>
       {children}
     </ThemeContext.Provider>
   );

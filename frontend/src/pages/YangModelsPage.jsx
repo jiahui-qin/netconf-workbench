@@ -259,16 +259,16 @@ const YangModelsPage = ({ selectedDeviceId }) => {
       {/* 标题区 */}
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md">
-            <Boxes className="h-5 w-5 text-white" strokeWidth={2.2} />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
+            <Boxes className="h-5 w-5" strokeWidth={2.1} />
           </div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
+          <h2 className="text-[22px] font-semibold tracking-tight text-text">
             {t('yangmodels.title')}
           </h2>
         </div>
 
         {/* 工具栏 */}
-        <div className="flex flex-wrap items-center gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft/70">
+        <div className="flex flex-wrap items-center gap-4 p-4 bg-surface/80 rounded-2xl border border-line/70 shadow-xs">
           <div className="flex-1 min-w-[180px]">
             <div className="text-sm font-medium text-text-soft mb-1">{t('yangmodels.selectedDevice')}</div>
             <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">{selectedDeviceId}</div>
@@ -352,7 +352,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
       {searchResults.length > 0 || searching || searchError || (searchQuery.trim() && !searching && searchResults.length === 0) ? (
         <div className="mb-4 card p-4 max-h-[40vh] overflow-auto">
           <div className="flex items-center gap-2 mb-3">
-            <div className="w-1.5 h-5 rounded bg-gradient-to-b from-amber-500 to-orange-500"></div>
+            <div className="w-1 h-4 rounded-full bg-amber-500"></div>
             <h3 className="text-base font-semibold text-text-soft">
               {t('yangmodels.searchResults')}
               {searchResults.length > 0 && <span className="ml-2 text-text-muted text-sm">({searchResults.length})</span>}
@@ -364,7 +364,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
               <span>{t('yangmodels.searching')}</span>
             </div>
           ) : searchError ? (
-            <div className="flex items-start gap-2 text-red-400 text-sm py-2">
+            <div className="flex items-start gap-2 text-red-600 text-sm py-2">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2} />
               <span className="break-all">{searchError}</span>
             </div>
@@ -373,7 +373,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
           ) : (
             <>
               {searchTruncated && (
-                <p className="text-amber-400 text-xs mb-2">{t('yangmodels.searchTruncated')}</p>
+                <p className="text-amber-700 text-xs mb-2">{t('yangmodels.searchTruncated')}</p>
               )}
               <ul className="space-y-1">
                 {searchResults.map((hit, idx) => (
@@ -386,14 +386,14 @@ const YangModelsPage = ({ selectedDeviceId }) => {
                         className={cn(
                           'px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 mt-0.5',
                           hit.source === 'device'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-blue-500/15 text-blue-400'
+                            ? 'bg-emerald-500/15 text-emerald-700'
+                            : 'bg-blue-500/15 text-blue-600'
                         )}
                       >
                         {hit.source === 'device' ? t('yangmodels.sourceDevice') : t('yangmodels.sourceShared')}
                       </span>
                       <span className="font-mono text-xs text-text-soft shrink-0">{hit.filename}</span>
-                      <span className="font-mono text-xs text-amber-400 shrink-0">:{hit.line}</span>
+                      <span className="font-mono text-xs text-amber-700 shrink-0">:{hit.line}</span>
                       <span className="font-mono text-xs text-text-muted truncate group-hover:text-text-soft">{hit.text.trim()}</span>
                     </button>
                   </li>
@@ -408,7 +408,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
       {fetching && (
         <div className="mb-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40">
           <div className="flex items-center justify-between mb-2 text-sm">
-            <span className="text-emerald-400 font-medium">{t('yangmodels.fetching')}</span>
+            <span className="text-emerald-700 font-medium">{t('yangmodels.fetching')}</span>
             {fetchTotal > 0 && (
               <span className="text-text-muted">{fetchCurrent} / {fetchTotal}</span>
             )}
@@ -427,7 +427,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
 
       {/* 错误条 */}
       {error && (
-        <div className="mb-4 flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+        <div className="mb-4 flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={2} />
           <span className="break-all">{error}</span>
         </div>
@@ -437,7 +437,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
       <div className="flex-1 card p-6 flex flex-col min-h-0">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <div className="w-1.5 h-6 rounded bg-gradient-to-b from-emerald-500 to-teal-500"></div>
+            <div className="w-1 h-4 rounded-full bg-emerald-500"></div>
             <h3 className="text-lg font-semibold text-text-soft">
               {t('yangmodels.fileList')}
               {models.length > 0 && <span className="ml-2 text-text-muted text-sm">({models.length})</span>}
@@ -447,7 +447,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center flex-1 text-text-muted gap-3">
-            <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+            <Loader2 className="h-10 w-10 text-emerald-700 animate-spin" />
             <span className="text-lg">{t('common.loading')}</span>
           </div>
         ) : models.length === 0 ? (
@@ -488,8 +488,8 @@ const YangModelsPage = ({ selectedDeviceId }) => {
                         className={cn(
                           'px-2 py-0.5 rounded-full text-xs font-medium',
                           f.source === 'device'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-blue-500/15 text-blue-400'
+                            ? 'bg-emerald-500/15 text-emerald-700'
+                            : 'bg-blue-500/15 text-blue-600'
                         )}
                       >
                         {f.source === 'device' ? t('yangmodels.sourceDevice') : t('yangmodels.sourceShared')}
@@ -534,17 +534,17 @@ const YangModelsPage = ({ selectedDeviceId }) => {
           <div className="bg-surface rounded-2xl border border-line shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col">
             <div className="flex items-center justify-between p-4 border-b border-line-soft">
               <div className="flex items-center gap-2 min-w-0">
-                <Eye className="h-5 w-5 text-emerald-400 shrink-0" strokeWidth={2.2} />
+                <Eye className="h-5 w-5 text-emerald-700 shrink-0" strokeWidth={2.2} />
                 <span className="font-mono text-text-soft truncate">{viewFile.filename}</span>
                 {viewFile.gotoLine && (
-                  <span className="font-mono text-xs text-amber-400 shrink-0">:{viewFile.gotoLine}</span>
+                  <span className="font-mono text-xs text-amber-700 shrink-0">:{viewFile.gotoLine}</span>
                 )}
                 <span
                   className={cn(
                     'px-2 py-0.5 rounded-full text-xs font-medium shrink-0',
                     viewFile.source === 'device'
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'bg-blue-500/15 text-blue-400'
+                      ? 'bg-emerald-500/15 text-emerald-700'
+                      : 'bg-blue-500/15 text-blue-600'
                   )}
                 >
                   {viewFile.source === 'device' ? t('yangmodels.sourceDevice') : t('yangmodels.sourceShared')}
@@ -567,11 +567,11 @@ const YangModelsPage = ({ selectedDeviceId }) => {
             <div className="flex-1 min-h-0 p-2">
               {viewLoading ? (
                 <div className="flex flex-col items-center justify-center h-full text-text-muted gap-3">
-                  <Loader2 className="h-8 w-8 text-emerald-500 animate-spin" />
+                  <Loader2 className="h-8 w-8 text-emerald-700 animate-spin" />
                   <span>{t('common.loading')}</span>
                 </div>
               ) : viewError ? (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm break-all">
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm break-all">
                   {viewError}
                 </div>
               ) : (

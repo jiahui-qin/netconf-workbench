@@ -79,14 +79,14 @@ function parseNotificationMeta(xml) {
 
 // 为通知类型分配稳定的颜色，不同类型用不同色调以便视觉区分。
 const TYPE_COLORS = [
-  'bg-green-500/20 text-green-400 border-green-500/30',
-  'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  'bg-amber-500/20 text-amber-400 border-amber-500/30',
-  'bg-pink-500/20 text-pink-400 border-pink-500/30',
-  'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
-  'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+  'bg-green-500/20 text-emerald-700 border-green-500/30',
+  'bg-blue-500/20 text-blue-600 border-blue-500/30',
+  'bg-purple-500/20 text-violet-600 border-purple-500/30',
+  'bg-amber-500/20 text-amber-700 border-amber-500/30',
+  'bg-pink-500/20 text-pink-700 border-pink-500/30',
+  'bg-cyan-500/20 text-cyan-700 border-cyan-500/30',
+  'bg-orange-500/20 text-orange-700 border-orange-500/30',
+  'bg-indigo-500/20 text-indigo-600 border-indigo-500/30',
 ];
 const colorCache = new Map();
 function typeColor(type) {
@@ -296,14 +296,14 @@ const NotificationPage = ({ selectedDeviceId }) => {
     <div className="h-full flex flex-col">
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center shadow-md">
-            <Bell className="h-5 w-5 text-white" strokeWidth={2.2} />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
+            <Bell className="h-5 w-5" strokeWidth={2.1} />
           </div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
+          <h2 className="text-[22px] font-semibold tracking-tight text-text">
             {t('notification.title')}
           </h2>
         </div>
-        <div className="flex flex-wrap items-end gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft/70">
+        <div className="flex flex-wrap items-end gap-4 p-4 bg-surface/80 rounded-2xl border border-line/70 shadow-xs">
           <div className="flex-1 min-w-[250px]">
             <div className="text-sm font-medium text-text-soft mb-1">{t('notification.selectedDevice')}</div>
             <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">
@@ -326,7 +326,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
       {/* 订阅 XML 编辑器 */}
       <div className="mb-6 card p-5">
         <div className="flex items-center gap-2 mb-3">
-          <div className="w-1.5 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
+          <div className="w-1 h-4 rounded-full bg-emerald-500"></div>
           <h3 className="text-lg font-semibold text-text-soft">{t('notification.subXml')}</h3>
           <span className="text-xs text-text-muted ml-2">{t('notification.subXmlHint')}</span>
         </div>
@@ -354,7 +354,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
         {/* 订阅列表 */}
         <div className="card p-5 flex flex-col">
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-1.5 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
+            <div className="w-1 h-4 rounded-full bg-emerald-500"></div>
             <h3 className="text-lg font-semibold text-text-soft">{t('notification.subscriptions')}</h3>
           </div>
           {subscriptions.length === 0 ? (
@@ -367,7 +367,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
               {subscriptions.map((sub) => (
                 <div key={sub.id} className="p-4 bg-app/50 rounded-xl border border-line-soft/70 hover:border-green-500/50 transition-colors">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="text-sm font-medium text-green-400">{t('notification.unsubId')}{sub.id}</div>
+                    <div className="text-sm font-medium text-emerald-700">{t('notification.unsubId')}{sub.id}</div>
                     <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
                   </div>
                   <div className="text-xs text-text-muted mb-3 truncate font-mono" title={sub.xml}>
@@ -389,10 +389,10 @@ const NotificationPage = ({ selectedDeviceId }) => {
         {/* 通知历史 */}
         <div className="card p-5 lg:col-span-2 flex flex-col">
           <div className="flex items-center gap-2 mb-4 flex-wrap">
-            <div className="w-1.5 h-6 rounded bg-gradient-to-b from-green-500 to-emerald-500"></div>
+            <div className="w-1 h-4 rounded-full bg-emerald-500"></div>
             <h3 className="text-lg font-semibold text-text-soft">{t('notification.history')}</h3>
             {notifications.length > 0 && (
-              <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium">
+              <span className="px-3 py-1 bg-green-500/20 text-emerald-700 rounded-full text-xs font-medium">
                 {t('notification.count', { n: filteredNotifications.length })}
                 {selectedTypes.length > 0 && ` / ${notifications.length}`}
               </span>
@@ -476,7 +476,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
           </div>
           {loading ? (
             <div className="flex flex-col items-center justify-center h-48 text-text-muted gap-3">
-              <Loader2 className="h-10 w-10 text-green-500 animate-spin" />
+              <Loader2 className="h-10 w-10 text-emerald-700 animate-spin" />
               <span className="text-lg">{t('notification.loading')}</span>
             </div>
           ) : notifications.length === 0 ? (
@@ -502,7 +502,7 @@ const NotificationPage = ({ selectedDeviceId }) => {
                     <div className="flex justify-between items-start mb-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500/20 to-emerald-500/20 flex items-center justify-center shrink-0">
-                          <CheckCircle2 className="w-4 h-4 text-green-400" strokeWidth={2.2} />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={2.2} />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">

@@ -369,12 +369,12 @@ const MessagePage = ({ selectedDeviceId }) => {
   return (
     <div className="h-full flex flex-col gap-4">
       {/* Header */}
-      <div className="card p-6">
+      <div className="card p-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-text mb-2 flex items-center gap-2">
-              <span className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center">
-                <MessageSquare className="h-5 w-5" strokeWidth={2.2} />
+            <h2 className="text-[22px] font-semibold tracking-tight text-text mb-1.5 flex items-center gap-2.5">
+              <span className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center">
+                <MessageSquare className="h-5 w-5" strokeWidth={2.1} />
               </span>
               {t('message.console')}
             </h2>
@@ -457,7 +457,7 @@ const MessagePage = ({ selectedDeviceId }) => {
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
             <PanelHeading
               icon={CheckCircle2}
-              iconClass="text-green-400"
+              iconClass="text-emerald-700"
               title={t('message.response')}
               badge={isErrorResponse ? t('message.errorBadge') : null}
             />
@@ -493,8 +493,8 @@ const MessagePage = ({ selectedDeviceId }) => {
                 >
                   {copied ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-green-400" strokeWidth={2.4} />
-                      <span className="text-green-400">{t('message.copied')}</span>
+                      <Check className="w-3.5 h-3.5 text-emerald-700" strokeWidth={2.4} />
+                      <span className="text-emerald-700">{t('message.copied')}</span>
                     </>
                   ) : (
                     <>
@@ -526,20 +526,20 @@ const MessagePage = ({ selectedDeviceId }) => {
           {/* rpc-error 友好提示：仅错误时显示，不改变下方响应内容与工具栏 */}
           {rpcError && (
             <div className="mb-3 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" strokeWidth={2.2} />
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" strokeWidth={2.2} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
-                  <span className="text-xs font-medium text-amber-400">{t('message.rpcErrorHintTitle')}</span>
+                  <span className="text-xs font-medium text-amber-700">{t('message.rpcErrorHintTitle')}</span>
                   {rpcError.tag && (
-                    <code className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/25 text-amber-300 font-mono text-xs">
+                    <code className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/25 text-amber-700 font-mono text-xs">
                       {rpcError.tag}
                     </code>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-amber-400/90 leading-relaxed break-words">{rpcErrorHint}</p>
+                <p className="mt-1 text-xs text-amber-700/90 leading-relaxed break-words">{rpcErrorHint}</p>
                 {rpcError.message && (
-                  <p className="mt-1 text-xs font-mono text-amber-300/80 leading-relaxed break-all">
-                    <span className="text-amber-400/70">{t('message.rpcErrorMessageLabel')}</span>
+                  <p className="mt-1 text-xs font-mono text-amber-700/80 leading-relaxed break-all">
+                    <span className="text-amber-700/70">{t('message.rpcErrorMessageLabel')}</span>
                     {rpcError.message}
                   </p>
                 )}
@@ -551,7 +551,7 @@ const MessagePage = ({ selectedDeviceId }) => {
               isErrorResponse ? (
                 // 错误文本降级为红色 <pre>，无语法高亮
                 <div className="h-full bg-app p-5 overflow-auto">
-                  <pre className="text-red-300 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
+                  <pre className="text-red-600 whitespace-pre-wrap font-mono text-sm">{responseDisplay}</pre>
                 </div>
               ) : isXml(responseRaw) ? (
                 <Editor
@@ -593,7 +593,7 @@ const MessagePage = ({ selectedDeviceId }) => {
       {(parsedJson || parseError) && (
         <div className="card p-5 fade-in">
           <div className="flex items-center justify-between mb-3">
-            <PanelHeading icon={Code2} iconClass="text-emerald-400" title={t('message.parseJsonTitle')} />
+            <PanelHeading icon={Code2} iconClass="text-emerald-700" title={t('message.parseJsonTitle')} />
             <button
               onClick={() => { setParsedJson(''); setParseError(''); }}
               className="btn btn-secondary btn-sm"
@@ -602,7 +602,7 @@ const MessagePage = ({ selectedDeviceId }) => {
             </button>
           </div>
           {parseError ? (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm break-all">{parseError}</div>
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm break-all">{parseError}</div>
           ) : (
             <div className="h-64 rounded-xl overflow-hidden border border-line">
               <Editor
@@ -632,7 +632,7 @@ const MessagePage = ({ selectedDeviceId }) => {
         <div className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-text flex items-center gap-2">
-              <Clock className="h-5 w-5 text-purple-400" strokeWidth={2.2} />
+              <Clock className="h-5 w-5 text-violet-600" strokeWidth={2.2} />
               {t('message.recent')}
               <span className="ml-1 px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-xs font-medium border border-line-soft/40">
                 {history.length}
@@ -663,7 +663,7 @@ const MessagePage = ({ selectedDeviceId }) => {
                   <span className="text-xs text-text-muted shrink-0 ml-2">{new Date(item.timestamp).toLocaleString()}</span>
                 </div>
                 {item.isError && (
-                  <div className="text-xs text-red-400 truncate mt-1">{item.response}</div>
+                  <div className="text-xs text-red-600 truncate mt-1">{item.response}</div>
                 )}
               </div>
             ))}
@@ -689,7 +689,7 @@ const PanelHeading = ({ icon: Icon, iconClass, title, badge }) => (
     <Icon className={cn('h-5 w-5', iconClass)} strokeWidth={2.2} />
     {title}
     {badge && (
-      <span className="ml-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-xs font-medium border border-red-500/20">{badge}</span>
+      <span className="ml-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 text-xs font-medium border border-red-500/20">{badge}</span>
     )}
   </h3>
 );

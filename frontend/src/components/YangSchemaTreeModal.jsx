@@ -70,7 +70,7 @@ function TreeNode({ node, path, parentModule, defaultOpen, expanded, onToggle, o
         className={cn(
           'flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer transition-colors group',
           selectedPath === path
-            ? 'bg-emerald-500/15 text-emerald-300'
+            ? 'bg-emerald-500/15 text-emerald-700'
             : 'hover:bg-elevated/40 text-text-soft',
         )}
       >
@@ -93,10 +93,10 @@ function TreeNode({ node, path, parentModule, defaultOpen, expanded, onToggle, o
         <Icon
           className={cn(
             'h-4 w-4 shrink-0',
-            node.kind === 'rpc' ? 'text-amber-400'
-              : node.kind === 'list' ? 'text-blue-400'
+            node.kind === 'rpc' ? 'text-amber-700'
+              : node.kind === 'list' ? 'text-blue-600'
               : node.kind === 'leaf' || node.kind === 'leaf-list' ? 'text-text-muted'
-              : 'text-emerald-400',
+              : 'text-emerald-700',
           )}
           strokeWidth={2}
         />
@@ -106,20 +106,20 @@ function TreeNode({ node, path, parentModule, defaultOpen, expanded, onToggle, o
 
         {/* 徽章区 */}
         {node.kind === 'list' && node.keys && node.keys.length > 0 && (
-          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/15 text-blue-400">
+          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/15 text-blue-600">
             {t('yangmodels.keyLeaves')}: {node.keys.join(', ')}
           </span>
         )}
         {isAugmented && (
           <span
-            className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/15 text-purple-400"
+            className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/15 text-violet-600"
             title={t('yangmodels.augmentFrom', { module: node.module_name })}
           >
             aug
           </span>
         )}
         {isState && (
-          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-gray-500/15 text-gray-400">
+          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
             {t('yangmodels.configFalse')}
           </span>
         )}
@@ -180,7 +180,7 @@ function NodeDetail({ node }) {
         <div className="flex items-center gap-2 mb-1">
           {(() => {
             const Icon = KIND_ICON[node.kind] || Circle;
-            return <Icon className="h-4 w-4 text-emerald-400 shrink-0" strokeWidth={2} />;
+            return <Icon className="h-4 w-4 text-emerald-700 shrink-0" strokeWidth={2} />;
           })()}
           <span className="font-mono text-base font-semibold text-text">{node.name}</span>
         </div>
@@ -200,8 +200,8 @@ function NodeDetail({ node }) {
           className={cn(
             'px-2 py-0.5 rounded-full text-xs font-medium',
             node.is_config
-              ? 'bg-emerald-500/15 text-emerald-400'
-              : 'bg-gray-500/15 text-gray-400',
+              ? 'bg-emerald-500/15 text-emerald-700'
+              : 'bg-slate-100 text-slate-600 border border-slate-200',
           )}
         >
           {node.is_config ? t('yangmodels.configTrue') : t('yangmodels.configFalse')}
@@ -343,11 +343,11 @@ export default function YangSchemaTreeModal({ show, onClose, module, treeData, l
           <div className="flex-1 overflow-y-auto p-2">
             {loading ? (
               <div className="flex flex-col items-center justify-center h-full text-text-muted gap-3">
-                <Loader2 className="h-8 w-8 text-emerald-500 animate-spin" />
+                <Loader2 className="h-8 w-8 text-emerald-700 animate-spin" />
                 <span className="text-sm">{t('yangmodels.loadingTree')}</span>
               </div>
             ) : error ? (
-              <div className="flex items-start gap-2 p-3 m-2 rounded-lg bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+              <div className="flex items-start gap-2 p-3 m-2 rounded-lg bg-red-500/10 border border-red-500/40 text-red-600 text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2} />
                 <span className="break-all">{error}</span>
               </div>
@@ -360,7 +360,7 @@ export default function YangSchemaTreeModal({ show, onClose, module, treeData, l
               <div>
                 {/* 根节点标题（合成根，显示模块名） */}
                 <div className="flex items-center gap-1.5 px-2 py-1 mb-1">
-                  <Box className="h-4 w-4 text-emerald-400 shrink-0" strokeWidth={2} />
+                  <Box className="h-4 w-4 text-emerald-700 shrink-0" strokeWidth={2} />
                   <span className="font-mono text-sm font-semibold text-text">{tree.name}</span>
                   <span className="text-[10px] text-text-muted">(module root)</span>
                 </div>

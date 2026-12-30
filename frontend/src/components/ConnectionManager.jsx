@@ -43,13 +43,13 @@ const ImportProgressPanel = ({
     <div className="rounded-xl border border-line/70 bg-elevated/40 overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line-soft/70">
         {importing ? (
-          <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
+          <Loader2 className="h-4 w-4 text-emerald-700 animate-spin" />
         ) : importPhase === 'done' ? (
-          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
         ) : importPhase === 'error' ? (
-          <AlertTriangle className="h-4 w-4 text-red-400" />
+          <AlertTriangle className="h-4 w-4 text-red-600" />
         ) : (
-          <CloudDownload className="h-4 w-4 text-emerald-400" />
+          <CloudDownload className="h-4 w-4 text-emerald-700" />
         )}
         <span className="text-sm font-medium text-text">{t('connection.importHeader')}</span>
         {importTotal > 0 && (
@@ -82,7 +82,7 @@ const ImportProgressPanel = ({
               <span className="text-text-muted shrink-0 tabular-nums">
                 {new Date(entry.ts).toLocaleTimeString()}
               </span>
-              <span className={entry.error ? 'text-red-400' : entry.saved ? 'text-emerald-400' : 'text-text-soft'}>
+              <span className={entry.error ? 'text-red-600' : entry.saved ? 'text-emerald-700' : 'text-text-soft'}>
                 {entry.message}
               </span>
             </div>
@@ -598,8 +598,8 @@ const ConnectionManager = ({ onClose }) => {
               <div className={cn(
                 'mt-4 p-4 rounded-xl flex items-center gap-2 text-sm',
                 testResult.success
-                  ? 'bg-green-500/10 border border-green-500/30 text-green-400'
-                  : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                  ? 'bg-green-500/10 border border-green-500/30 text-emerald-700'
+                  : 'bg-red-500/10 border border-red-500/30 text-red-600'
               )}>
                 {testResult.success
                   ? <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -715,7 +715,7 @@ const ConnectionManager = ({ onClose }) => {
                     </div>
                     {/* 已连接设备编辑提示：保存会断开旧连接 */}
                     {device.status === 'connected' && (
-                      <p className="text-xs text-amber-400 flex items-center gap-1.5">
+                      <p className="text-xs text-amber-700 flex items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5" />
                         {t('connection.connectedEditWarn')}
                       </p>
@@ -763,8 +763,8 @@ const ConnectionManager = ({ onClose }) => {
                       <div className={cn(
                         'p-4 rounded-xl flex items-center gap-2 text-sm',
                         editTestResult.success
-                          ? 'bg-green-500/10 border border-green-500/30 text-green-400'
-                          : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                          ? 'bg-green-500/10 border border-green-500/30 text-emerald-700'
+                          : 'bg-red-500/10 border border-red-500/30 text-red-600'
                       )}>
                         {editTestResult.success
                           ? <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -790,7 +790,7 @@ const ConnectionManager = ({ onClose }) => {
                       <div className="flex items-center space-x-3 mb-2">
                         <h4 className="font-semibold text-text text-lg">{device.id}</h4>
                         {device.virtual && (
-                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold border border-emerald-500/25">
+                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[11px] font-semibold border border-emerald-500/25">
                             {t('connection.demoBadge')}
                           </span>
                         )}
@@ -812,7 +812,7 @@ const ConnectionManager = ({ onClose }) => {
                         <button
                           onClick={() => handleImportConnected(device)}
                           disabled={importing}
-                          className="mt-3 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          className="mt-3 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                           title={t('connection.importTooltip')}
                         >
                           <CloudDownload className="h-3.5 w-3.5" />
@@ -831,7 +831,7 @@ const ConnectionManager = ({ onClose }) => {
                         </button>
                         <button
                           onClick={() => handleDeleteDevice(device.id)}
-                          className="p-2 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                          className="p-2 text-text-muted hover:text-red-600 hover:bg-red-500/10 rounded-lg transition-colors"
                           title={t('connection.deleteDevice')}
                         >
                           <Trash2 className="h-5 w-5" />

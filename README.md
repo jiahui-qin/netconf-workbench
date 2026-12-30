@@ -108,7 +108,7 @@ To work with real hardware, click **Manage Devices → Add New Device** and ente
 - **Config inspector** — read `running` / `candidate` / `startup` datastores with optional subtree filters and parse results to JSON.
 - **YANG plugin (optional)** — generate `edit-config` / `get-config` / `get` / `rpc` / raw XML from YANG models, parse replies back, validate leaf type constraints, and fetch device models via RFC 6022 `<get-schema>` for in-app preview or ZIP download. Powered by a lazy Python worker.
 - **Demo YANG model** — the virtual device ships a small, self-contained `demo-device` module (device info, interfaces, system) designed for onboarding: few fields, clear names, safe to edit.
-- **Small tool by design** — single-port deployment, English/中文 runtime switch, 5 themes, Docker image or standalone binary (Windows / Linux / macOS).
+- **Small tool by design** — single-port deployment, English/中文 runtime switch, a clean light theme, Docker image or standalone binary (Windows / Linux / macOS).
 
 ## Screenshots
 

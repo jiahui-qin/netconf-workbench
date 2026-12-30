@@ -263,20 +263,20 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
     >
       {/* 未就绪提示 */}
       {!ready && (
-        <div className="mb-4 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm flex gap-2">
+        <div className="mb-4 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 text-sm flex gap-2">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
             <p className="font-medium mb-1">{t('yanggen.notReadyTitle')}</p>
-            <p className="text-amber-400/80">{statusError || t('yanggen.notReadyHint')}</p>
+            <p className="text-amber-700/80">{statusError || t('yanggen.notReadyHint')}</p>
             {status && status.modelsDirExists === false && (
-              <p className="text-amber-400/80 mt-1">{t('yanggen.modelsDirMissing')}{status.modelsDir}</p>
+              <p className="text-amber-700/80 mt-1">{t('yanggen.modelsDirMissing')}{status.modelsDir}</p>
             )}
           </div>
         </div>
       )}
 
       {error && (
-        <div className="mb-4 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm break-all flex gap-2">
+        <div className="mb-4 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 text-sm break-all flex gap-2">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -484,11 +484,11 @@ const YangGeneratorModal = ({ show, onClose, onInsert, onSend, selectedDeviceId 
           </div>
 
           {warnings.length > 0 && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm flex gap-2">
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 text-sm flex gap-2">
               <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <p className="font-medium mb-1">{t('yanggen.warnings', { n: warnings.length })}</p>
-                <ul className="list-disc list-inside space-y-0.5 text-amber-400/90">
+                <ul className="list-disc list-inside space-y-0.5 text-amber-700/90">
                   {warnings.map((w, i) => (
                     <li key={i}>{w.message}</li>
                   ))}

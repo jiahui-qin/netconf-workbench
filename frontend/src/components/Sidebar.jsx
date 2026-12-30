@@ -161,28 +161,28 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
   };
 
   return (
-    <div className="w-80 bg-gradient-to-b from-surface to-app p-5 overflow-y-auto border-r border-line/60 flex flex-col">
+    <div className="w-80 bg-surface/70 backdrop-blur-sm p-5 overflow-y-auto border-r border-line/60 flex flex-col">
       {/* 标题区 */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-1">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center">
               <Server className="h-4 w-4" strokeWidth={2.2} />
             </div>
-            <h2 className="text-xl font-bold text-text">{t('sidebar.title')}</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-text">{t('sidebar.title')}</h2>
           </div>
           {!loading && devices.length > 0 && (
             <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[11px] font-semibold border border-green-500/20">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200/80">
                 {t('sidebar.connectedBadge', { n: devices.filter(d => d.status === 'connected').length })}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-elevated/60 text-text-soft text-[11px] font-semibold border border-line-soft/40">
+              <span className="px-2 py-0.5 rounded-full bg-elevated text-text-soft text-[11px] font-semibold border border-line/70">
                 {t('sidebar.totalBadge', { n: devices.length })}
               </span>
             </div>
           )}
         </div>
-        <p className="text-xs text-text-muted">{t('sidebar.hint')}</p>
+        <p className="text-xs text-text-muted mt-1.5 leading-relaxed">{t('sidebar.hint')}</p>
       </div>
 
       {loading ? (
@@ -191,8 +191,8 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
           <span className="ml-3 text-text-muted">{t('sidebar.loading')}</span>
         </div>
       ) : devices.length === 0 ? (
-        <div className="bg-elevated/50 rounded-2xl p-6 text-center border border-line-soft">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-hover/50 flex items-center justify-center text-text-muted">
+        <div className="bg-surface/70 rounded-2xl p-6 text-center border border-line/70">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-elevated flex items-center justify-center text-text-muted">
             <Plus className="h-6 w-6" strokeWidth={1.8} />
           </div>
           <p className="text-text-muted text-sm">{t('sidebar.noDevices')}</p>
@@ -206,10 +206,10 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
               <li
                 key={device.id}
                 className={cn(
-                  'relative bg-elevated/50 rounded-2xl p-4 border transition-all duration-200 cursor-pointer overflow-hidden',
+                  'relative rounded-2xl p-4 border transition-all duration-200 cursor-pointer overflow-hidden bg-surface',
                   isSelected
-                    ? 'border-accent bg-elevated/80 shadow-sm'
-                    : 'border-line-soft/60 hover:border-accent/50 hover:bg-elevated/70',
+                    ? 'border-accent/60 bg-accent/[0.045] shadow-sm'
+                    : 'border-line/70 hover:border-accent/40 hover:shadow-sm',
                 )}
                 onClick={() => {
                   if (device.status === 'connected') {
@@ -223,10 +223,10 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2.5 mb-2">
-                      <h3 className="font-semibold text-text text-base truncate" title={device.id}>{device.id}</h3>
+                      <h3 className="font-semibold text-text text-[15px] truncate" title={device.id}>{device.id}</h3>
                       {device.virtual && (
                         <span
-                          className="shrink-0 px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-400 text-[10px] font-semibold border border-green-500/20 leading-none"
+                          className="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200/80 leading-none"
                           title={t('sidebar.demoBadgeTip')}
                         >
                           {t('sidebar.demoBadge')}
@@ -269,7 +269,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                           e.stopPropagation();
                           handleDisconnect(device.id);
                         }}
-                        className="btn btn-danger btn-sm"
+                        className="btn btn-secondary btn-sm hover:text-red-600 hover:border-red-200 hover:bg-red-50"
                       >
                         <span>{t('sidebar.disconnect')}</span>
                       </button>
@@ -287,7 +287,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                           e.stopPropagation();
                           setHeartbeatModalDeviceId(device.id);
                         }}
-                        className="ml-1 p-1 rounded-md text-text-muted hover:text-purple-400 hover:bg-hover/60 transition-colors"
+                        className="ml-1 p-1 rounded-md text-text-muted hover:text-accent hover:bg-blue-50 transition-colors"
                         title={t('sidebar.hbHistoryTitle')}
                         aria-label={t('sidebar.hbHistoryAria', { id: device.id })}
                       >
@@ -321,17 +321,17 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
                           e.stopPropagation();
                           setExpandedCapDeviceId(expanded ? null : device.id);
                         }}
-                        className="w-full flex items-center justify-between text-xs text-text-muted hover:text-emerald-400 transition-colors group"
+                        className="w-full flex items-center justify-between text-xs text-text-muted hover:text-emerald-700 transition-colors group"
                         title={t('sidebar.capModulesTitle')}
                       >
                         <span className="flex items-center">
-                          <Boxes className="h-3.5 w-3.5 mr-1 text-emerald-400/70" strokeWidth={2} />
+                          <Boxes className="h-3.5 w-3.5 mr-1 text-emerald-600" strokeWidth={2} />
                           {t('sidebar.capModulesCount', { n: modules.length })}
                         </span>
                         <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} strokeWidth={2} />
                       </button>
                       {expanded && (
-                        <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg bg-app/60 border border-line-soft/50 p-2 space-y-0.5 fade-in">
+                        <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg bg-elevated border border-line/60 p-2 space-y-0.5 fade-in">
                           {modules.map((m) => (
                             <div key={m.name} className="flex items-center justify-between text-[11px] text-text-soft font-mono leading-relaxed">
                               <span className="truncate" title={m.name}>{m.name}</span>
@@ -348,7 +348,7 @@ const Sidebar = ({ selectedDeviceId, onSelectDevice }) => {
 
                 {/* 选中状态提示 */}
                 {isSelected && (
-                  <div className="mt-2 pt-2 border-t border-accent/30 text-accent text-xs flex items-center">
+                  <div className="mt-2 pt-2 border-t border-accent/15 text-accent text-xs font-medium flex items-center">
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" strokeWidth={2} />
                     {t('sidebar.selected')}
                   </div>

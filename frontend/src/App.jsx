@@ -38,7 +38,7 @@ function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-app text-text">
+    <div className="app-shell flex flex-col h-screen text-text">
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -49,7 +49,7 @@ function App() {
           selectedDeviceId={selectedDeviceId}
           onSelectDevice={setSelectedDeviceId}
         />
-        <div className="flex-1 p-4 overflow-auto main-content">
+        <div className="flex-1 p-5 lg:p-6 overflow-auto main-content">
           {/* 通知页保持常驻挂载：切到其他页时只隐藏不卸载，
               保留订阅列表 / 通知历史 / socket 连接，避免「切走再切回订阅就没了」。
               其他页按 activeTab 条件渲染，沿用 fade-in 动画。 */}

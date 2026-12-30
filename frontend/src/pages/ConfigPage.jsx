@@ -184,14 +184,14 @@ const ConfigPage = ({ selectedDeviceId }) => {
     <div className="h-full flex flex-col">
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shadow-md">
-            <Settings className="h-5 w-5 text-white" strokeWidth={2.2} />
+          <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center">
+            <Settings className="h-5 w-5" strokeWidth={2.1} />
           </div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">
+          <h2 className="text-[22px] font-semibold tracking-tight text-text">
             {t('config.title')}
           </h2>
         </div>
-        <div className="flex flex-wrap items-end gap-4 p-4 bg-surface/50 rounded-xl border border-line-soft/70">
+        <div className="flex flex-wrap items-end gap-4 p-4 bg-surface/80 rounded-2xl border border-line/70 shadow-xs">
           <div className="flex-1 min-w-[200px]">
             <div className="text-sm font-medium text-text-soft mb-1">{t('config.selectedDevice')}</div>
             <div className="px-4 py-3 bg-app border border-line rounded-xl text-text-soft">
@@ -244,7 +244,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
       <div className="flex-1 card p-6 flex flex-col min-h-0">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <div className="w-1.5 h-6 rounded bg-gradient-to-b from-purple-500 to-indigo-500"></div>
+            <div className="w-1 h-4 rounded-full bg-violet-500"></div>
             <h3 className="text-lg font-semibold text-text-soft">{t('config.running')}</h3>
           </div>
           <button
@@ -259,7 +259,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
         </div>
         {/* 错误条：设备端 rpc-error 或请求异常时显示，红色背景 + 圆形警示图标 */}
         {error && (
-          <div className="mb-3 flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm">
+          <div className="mb-3 flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm">
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" strokeWidth={2} />
             <span className="break-all">{error}</span>
           </div>
@@ -267,7 +267,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
         <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-line-soft">
           {loading ? (
             <div className="flex flex-col items-center justify-center h-full text-text-muted gap-3">
-              <Loader2 className="h-10 w-10 text-purple-500 animate-spin" />
+              <Loader2 className="h-10 w-10 text-violet-600 animate-spin" />
               <span className="text-lg">{t('config.loadingConfig')}</span>
             </div>
           ) : (
@@ -295,7 +295,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
         {(parsedJson || parseError) && (
           <div className="mt-4 fade-in">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-semibold text-emerald-400 flex items-center gap-1.5">
+              <h4 className="text-sm font-semibold text-emerald-700 flex items-center gap-1.5">
                 <Code2 className="w-4 h-4" strokeWidth={2.2} />
                 {t('config.parseJsonTitle')}
               </h4>
@@ -308,7 +308,7 @@ const ConfigPage = ({ selectedDeviceId }) => {
               </button>
             </div>
             {parseError ? (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 text-sm break-all">{parseError}</div>
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 text-sm break-all">{parseError}</div>
             ) : (
               <div className="h-56 rounded-xl overflow-hidden border border-line-soft">
                 <Editor

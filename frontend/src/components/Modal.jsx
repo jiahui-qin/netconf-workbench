@@ -70,7 +70,7 @@ export default function Modal({
         )}
       >
         {/* 顶部装饰渐变条 */}
-        <div className="h-1 w-full bg-gradient-to-r from-accent via-indigo-500 to-purple-500 opacity-80" />
+        <div className="h-1 w-full bg-gradient-to-r from-blue-500 to-blue-600" />
 
         {/* 标题区 */}
         {header && (
