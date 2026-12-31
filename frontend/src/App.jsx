@@ -7,8 +7,12 @@ import NotificationPage from './pages/NotificationPage';
 import ConfigPage from './pages/ConfigPage';
 import YangModelsPage from './pages/YangModelsPage';
 import ConnectionManager from './components/ConnectionManager';
+import { useI18n } from './context/I18nContext';
+
+const IS_DEMO = import.meta.env.VITE_DEMO === 'true';
 
 function App() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState('home');
   const [showConnectionManager, setShowConnectionManager] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
@@ -39,6 +43,11 @@ function App() {
 
   return (
     <div className="app-shell flex flex-col h-screen text-text">
+      {IS_DEMO && (
+        <div className="shrink-0 bg-blue-50 text-blue-800 border-b border-blue-100 px-4 py-2 text-center text-xs font-medium">
+          {t('common.demoBanner')}
+        </div>
+      )}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}

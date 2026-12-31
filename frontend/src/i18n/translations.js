@@ -384,6 +384,8 @@ export const translations = {
       cancel: '取消',
       refresh: '刷新',
       loading: '加载中...',
+      demoBanner: '在线静态演示 · 数据由浏览器本地模拟，不连接真实设备，也未包含 YANG 引擎',
+      demoZipDisabled: '静态演示未包含 YANG 引擎，无法打包下载',
     },
   },
 
@@ -750,6 +752,8 @@ export const translations = {
       cancel: 'Cancel',
       refresh: 'Refresh',
       loading: 'Loading...',
+      demoBanner: 'Static online demo · data is simulated in your browser — no real devices and no YANG engine',
+      demoZipDisabled: 'The static demo does not include the YANG engine, so ZIP download is unavailable',
     },
   },
 };

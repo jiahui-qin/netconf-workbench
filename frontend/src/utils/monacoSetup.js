@@ -15,10 +15,18 @@ import { loader } from '@monaco-editor/react';
 // 注入本地 Monaco 实例 —— loader 不再从 CDN 拉取
 loader.config({ monaco });
 
-// 不启动语言 worker：返回 null 让 Monaco 在主线程运行语言特性
+// 不启动真正的语言 worker：返回一个静默 Worker 桩，避免 Monaco 在
+// 离线/静态构建里因 worker 为 null 触发 postMessage 报错。
 self.MonacoEnvironment = {
   getWorker() {
-    return null;
+    return {
+      postMessage() {},
+      terminate() {},
+      addEventListener() {},
+      removeEventListener() {},
+      onmessage: null,
+      onerror: null,
+    };
   },
 };
 

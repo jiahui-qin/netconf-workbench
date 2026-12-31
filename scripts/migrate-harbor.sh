@@ -2,7 +2,8 @@
 # 在已部署 netconf-tool 的服务器上执行：停旧容器 -> 拉新镜像 -> 原配置启动
 set -euo pipefail
 
-IMAGE=registry.example.com:8080/library/netconf-workbench:latest
+REGISTRY="${HARBOR_REGISTRY:-registry.example.com:8080}"
+IMAGE="$REGISTRY/library/netconf-workbench:latest"
 
 # 先拉新镜像；失败时旧容器不受影响
 docker pull "$IMAGE"

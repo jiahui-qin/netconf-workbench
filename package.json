@@ -12,6 +12,7 @@
     "test": "cd backend && npm test",
     "build": "npm run build:frontend && npm run build:backend",
     "build:frontend": "cd frontend && npm run build",
+    "build:demo": "cd frontend && npm run build:demo",
     "build:backend": "node build-scripts.js",
     "package": "npm run build && cd backend && npm run pkg",
     "package:win": "npm run build && cd backend && npm run pkg:win",

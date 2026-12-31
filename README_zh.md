@@ -6,11 +6,14 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-插件可选)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-镜像)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-workbench/pulls)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb.svg)](https://jiahui-qin.github.io/netconf-workbench/)
 
 一个现代化的浏览器端 **NETCONF 工作台**，面向 NETCONF 初学者和调试真实设备的工程师。支持通过 SSH 连接 NETCONF 设备、发送原始 `<rpc>` 请求、格式化查看回包、订阅通知、查看数据存储，以及基于 YANG 模型生成或解析 XML。
 
 没有硬件？没问题。工具内置了一台真正的 NETCONF 设备——进程内的 SSH 服务（RFC 6241/6242），监听 `127.0.0.1:1830`，账号 `demo`/`demo`——安装启动后即可体验包括 `edit-config` 和实时通知在内的全部功能。
 
+> **在线静态演示：** <https://jiahui-qin.github.io/netconf-workbench/> —— 纯浏览器内模拟演示，不依赖后端、不连接真实设备、不包含 YANG 引擎。
+>
 > English documentation: [README.md](README.md) · YANG 引擎在独立仓库 [`jiahui-qin/yang-xml-gen`](https://github.com/jiahui-qin/yang-xml-gen)
 
 ## 目录

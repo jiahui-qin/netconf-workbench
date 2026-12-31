@@ -128,7 +128,7 @@ const YangModelsPage = ({ selectedDeviceId }) => {
   };
 
   const handleDownloadZip = () => {
-    if (!selectedDeviceId) return;
+    if (!selectedDeviceId || import.meta.env.VITE_DEMO === 'true') return;
     const url = yangApi.deviceModelsZipUrl(selectedDeviceId, includeShared);
     const a = document.createElement('a');
     a.href = url;
@@ -305,9 +305,9 @@ const YangModelsPage = ({ selectedDeviceId }) => {
 
           <button
             onClick={handleDownloadZip}
-            disabled={!models.length || fetching}
+            disabled={!models.length || fetching || import.meta.env.VITE_DEMO === 'true'}
             className="btn btn-primary btn-md"
-            title={t('yangmodels.downloadZip')}
+            title={import.meta.env.VITE_DEMO === 'true' ? t('common.demoZipDisabled') : t('yangmodels.downloadZip')}
           >
             <Package className="h-4 w-4" strokeWidth={2.2} />
             <span>{t('yangmodels.downloadZip')}</span>

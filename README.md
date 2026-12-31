@@ -6,11 +6,14 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B%20optional-3776ab.svg)](#yang-plugin-optional)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg)](#docker-image)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/jiahui-qin/netconf-workbench/pulls)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb.svg)](https://jiahui-qin.github.io/netconf-workbench/)
 
 A modern, browser-based **NETCONF workbench** for people learning NETCONF and engineers debugging real devices. Connect to NETCONF-over-SSH devices, send raw `<rpc>` requests, read formatted replies, subscribe to notifications, inspect datastores, and generate or parse XML from YANG models.
 
 No hardware? No problem. A real NETCONF device is built in — an in-process SSH server speaking RFC 6241/6242 on `127.0.0.1:1830` (`demo`/`demo`) — so you can explore every feature immediately, including `edit-config` and live notifications.
 
+> **Live static demo:** <https://jiahui-qin.github.io/netconf-workbench/> — a browser-only showcase with a simulated demo device (no backend, no real SSH, no YANG engine).
+>
 > 中文文档：[README_zh.md](README_zh.md) · YANG engine (separate repo): [`jiahui-qin/yang-xml-gen`](https://github.com/jiahui-qin/yang-xml-gen)
 
 ## Contents
