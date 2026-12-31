@@ -13,7 +13,7 @@
 
 services:
   netconf-workbench:
-    image: registry.example.com:8080/library/netconf-workbench:latest
+    image: netconf-workbench:latest
     container_name: netconf-workbench
     ports:
       - "3001:3001"

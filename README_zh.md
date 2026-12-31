@@ -60,7 +60,6 @@ npm start
 
 打开 **http://localhost:3001**——侧边栏里已经有一台虚拟设备 `demo-device`，点「连接」即可开始体验。
 
-> 本仓库为私有仓库：HTTPS 克隆需 GitHub 凭据，或改用 SSH：`git clone git@github.com:jiahui-qin/netconf-workbench.git`。
 
 ### 完整模式
 
@@ -244,8 +243,8 @@ docker run -d --name netconf-workbench -p 3001:3001 \
 
 说明：
 
-- 当前 `Dockerfile` 的 Node 基础镜像指向内网 Harbor 镜像（`registry.example.com:8080/library/node:20-alpine`）。在公司网络之外构建时，请把两处 `FROM` 改为 `node:20-alpine` 或自己的镜像源。
-- `docker-compose.yml` 绑定的是内网仓库镜像（`registry.example.com:8080/library/netconf-workbench:latest`）。本地开发请使用上面的 `docker build` / `docker run`，或修改它的 `image:` 字段。
+- `Dockerfile` 默认使用公共 `node:20-alpine` 基础镜像；如需走镜像源，可传 `--build-arg NODE_IMAGE=<mirror>/library/node:20-alpine`。
+- `docker-compose.yml` 默认使用本地构建的 `netconf-workbench:latest` 镜像（也可改 `image:` 指向镜像仓库），首次使用前请先执行上面的 `docker build`。
 
 ## 独立可执行文件
 

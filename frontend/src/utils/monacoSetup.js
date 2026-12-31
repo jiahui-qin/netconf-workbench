@@ -1,7 +1,7 @@
 // 本地 Monaco 配置：注入打包好的 monaco-editor 实例，绕过 CDN。
 //
 // @monaco-editor/react 默认通过 @monaco-editor/loader 从 jsdelivr CDN
-// 加载 monaco-editor。在内网/离线环境（如 registry.example.com 部署）CDN 不可达，
+// 加载 monaco-editor。在内网/离线环境 CDN 不可达，
 // 编辑器区域会永久停留在 "Loading..."。这里调用 loader.config({ monaco })
 // 注入本地打包的实例，彻底消除 CDN 依赖。
 //

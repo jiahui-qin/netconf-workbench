@@ -1,9 +1,12 @@
 # Multi-stage Docker build for NETCONF Workbench
-# Build context: repo root (E:\code\zcode\netconf)
-# Build: docker build -f netconf-workbench/Dockerfile -t registry.example.com:8080/library/netconf-workbench:latest .
+# Build context: parent directory containing netconf-workbench/ and yang-xml-gen/
+# Build: docker build -f netconf-workbench/Dockerfile -t netconf-workbench:latest .
+
+# Node base image; override with --build-arg NODE_IMAGE=<mirror>/library/node:20-alpine if needed
+ARG NODE_IMAGE=node:20-alpine
 
 # ---- Stage 1: Build frontend with Node.js ----
-FROM registry.example.com:8080/library/node:20-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 
 WORKDIR /app
 
@@ -26,7 +29,7 @@ RUN cd frontend && npm run build && \
     rm -rf ../backend/dist && cp -r dist ../backend/
 
 # ---- Stage 2: Production image with Node.js + Python ----
-FROM registry.example.com:8080/library/node:20-alpine AS production
+FROM ${NODE_IMAGE} AS production
 
 # Install Python 3 + pip (for yang-xml-gen worker) and su-exec (privilege drop
 # in docker-entrypoint.sh: fix bind-mounted host dirs as root, then run app

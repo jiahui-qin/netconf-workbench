@@ -60,7 +60,6 @@ npm start
 
 Open **http://localhost:3001** — the virtual `demo-device` is already in the sidebar. Click **Connect** and explore.
 
-> This repository is private. Use SSH (`git clone git@github.com:jiahui-qin/netconf-workbench.git`) or a GitHub token / credential helper for HTTPS.
 
 ### Full mode
 
@@ -244,8 +243,8 @@ docker run -d --name netconf-workbench -p 3001:3001 \
 
 Notes:
 
-- The bundled `Dockerfile` currently pulls its Node base image from an internal Harbor mirror (`registry.example.com:8080/library/node:20-alpine`). Outside that network, point the two `FROM` lines at `node:20-alpine` or your own mirror.
-- `docker-compose.yml` is wired to an internal registry image (`registry.example.com:8080/library/netconf-workbench:latest`). For local development use `docker build` / `docker run` above, or edit its `image:` field.
+- The Dockerfile defaults to the public `node:20-alpine` base image. Behind a mirror, pass `--build-arg NODE_IMAGE=<mirror>/library/node:20-alpine`.
+- `docker-compose.yml` uses the locally built `netconf-workbench:latest` image (override `image:` if pulling from a registry), so run the `docker build` above once before `docker compose up -d`.
 
 ## Standalone binaries
 
